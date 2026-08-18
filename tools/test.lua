@@ -1,0 +1,357 @@
+--[[---------------------------------------------------------------------------
+    MacroDSL — headless test harness
+
+    Runs the parser and evaluator under Lua 5.1 against stubbed WoW APIs, so
+    the decision logic can be exercised without a game client.
+
+        cd macro-dsl && lua5.1 tools/test.lua
+
+    This verifies the logic, not the integration. Everything that only exists
+    inside the client — taint, protected functions, MPQ loading, the
+    GetMacroSpell override — is listed in VERIFY.md and has to be tested in
+    game.
+-----------------------------------------------------------------------------]]
+
+--[[ Mock game state ------------------------------------------------------ ]]
+
+local now = 1000
+
+local state = {
+    energy = 100, maxEnergy = 100,
+    cp = 0,
+    health = { player = 100, target = 100 },
+    maxHealth = { player = 100, target = 100 },
+    -- [unit][auraName] = { stacks, remaining, mine, helpful }
+    auras = { player = {}, target = {} },
+    cooldowns = {},          -- spell -> seconds remaining
+}
+
+local COST = {
+    ["Tiger's Fury"] = 0, ["Berserk"] = 0, ["Savage Roar"] = 25,
+    ["Rip"] = 30, ["Rake"] = 40, ["Mangle (Cat)"] = 45, ["Shred"] = 60,
+}
+
+local SPELLBOOK = {
+    "Tiger's Fury", "Berserk", "Savage Roar", "Rip", "Rake",
+    "Mangle (Cat)", "Mangle (Bear)", "Shred", "Ferocious Bite",
+}
+
+--[[ Stubbed API ---------------------------------------------------------- ]]
+
+GetTime = function() return now end
+
+BOOKTYPE_SPELL = "spell"
+GetSpellName = function(i) return SPELLBOOK[i] end
+local BY_ID = { [48566] = "Mangle (Cat)", [48572] = "Shred", [5217] = "Tiger's Fury" }
+
+-- name, rank, icon, cost, isFunnel, powerType, castTime, minRange, maxRange
+local ENERGY = 3
+GetSpellInfo = function(name)
+    if type(name) == "number" then
+        local resolved = BY_ID[name]
+        if not resolved then return nil end
+        return resolved, nil, "icon", COST[resolved] or 0, nil, ENERGY
+    end
+    for _, s in ipairs(SPELLBOOK) do
+        if s == name then return s, nil, "icon", COST[s] or 0, nil, ENERGY end
+    end
+    return nil
+end
+
+UnitClass = function() return "Druid", "DRUID" end
+UnitExists = function(u) return u == "player" or u == "target" end
+UnitHealth = function(u) return state.health[u] or 0 end
+UnitHealthMax = function(u) return state.maxHealth[u] or 1 end
+UnitPower = function(_, t) return (t == 3 or t == nil) and state.energy or 0 end
+UnitPowerMax = function(_, t) return (t == 3 or t == nil) and state.maxEnergy or 1 end
+GetComboPoints = function() return state.cp end
+GetUnitSpeed = function() return 0 end
+GetActiveTalentGroup = function() return 1 end
+GetNumRaidMembers = function() return 0 end
+GetNumPartyMembers = function() return 0 end
+UnitIsConnected = function() return true end
+UnitIsDeadOrGhost = function() return false end
+UnitIsVisible = function() return true end
+UnitClassification = function() return "normal" end
+UnitLevel = function() return 80 end
+UnitCastingInfo = function() return nil end
+UnitChannelInfo = function() return nil end
+UnitThreatSituation = function() return 0 end
+IsSpellInRange = function() return 1 end
+GetTotemInfo = function() return false end
+GetWeaponEnchantInfo = function() return false end
+GetRuneCooldown = function() return 0, 0, true end
+GetRuneType = function() return 1 end
+GetItemCount = function() return 0 end
+GetItemCooldown = function() return 0, 0 end
+GetMacroBody = function() return nil end
+GetMacroInfo = function() return nil end
+GetMacroSpell = function() return nil end
+SecureCmdOptionParse = function() return nil end
+CastSpellByName = function() end
+SetCVar, GetCVar, RegisterCVar = function() end, function() return "" end, function() end
+
+UnitAura = function(unit, index, filter)
+    local helpful = (filter == "HELPFUL")
+    local matching = {}
+    for name, a in pairs(state.auras[unit] or {}) do
+        if a.helpful == helpful then matching[#matching + 1] = { name, a } end
+    end
+    table.sort(matching, function(x, y) return x[1] < y[1] end)
+    local entry = matching[index]
+    if not entry then return nil end
+    local name, a = entry[1], entry[2]
+    return name, nil, nil, a.stacks or 1, a.dispel, a.duration,
+           a.remaining and (now + a.remaining) or 0,
+           a.mine and "player" or "someone-else"
+end
+
+GetSpellCooldown = function(name)
+    local remain = state.cooldowns[name]
+    if not remain or remain <= 0 then return 0, 0 end
+    return now, remain
+end
+
+-- Only the first return is consulted now; affordability is computed from
+-- GetSpellInfo cost vs UnitPower. See VERIFY.md U1.
+IsUsableSpell = function() return true end
+
+SlashCmdList = {}
+CastSpellByID = function() end
+GetActionInfo = function() end
+HasAction = function() return false end
+hooksecurefunc = function() end
+
+CreateFrame = function()
+    return {
+        RegisterEvent = function() end,
+        SetScript = function() end,
+    }
+end
+
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) print(m:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end }
+
+--[[ Load the real source ------------------------------------------------- ]]
+
+local SRC = "src/Interface/FrameXML/"
+for _, file in ipairs({
+    "MacroDSL_Core", "MacroDSL_Parser", "MacroDSL_Resolve",
+    "MacroDSL_Conditions", "MacroDSL_Selectors", "MacroDSL_Exec",
+    "MacroDSL_Display", "MacroDSL_Commands",
+}) do
+    local chunk, err = loadfile(SRC .. file .. ".lua")
+    if not chunk then error("load " .. file .. ": " .. tostring(err)) end
+    chunk()
+end
+
+local DSL = MacroDSL
+
+--[[ Test scaffolding ----------------------------------------------------- ]]
+
+local passed, failed = 0, 0
+
+local function reset()
+    state.energy, state.cp = 100, 0
+    state.auras.player, state.auras.target = {}, {}
+    state.cooldowns = {}
+    DSL.FlushParseCache()
+    DSL.FlushSpellCache()
+end
+
+local function buff(name, remaining, stacks)
+    state.auras.player[name] = { helpful = true, mine = true,
+        remaining = remaining or 30, stacks = stacks or 1, duration = 30 }
+end
+
+local function debuff(name, remaining)
+    state.auras.target[name] = { helpful = false, mine = true,
+        remaining = remaining or 20, stacks = 1, duration = 20 }
+end
+
+local function check(label, body, wantSpell, wantStatus)
+    local spell, _, status = DSL.Select(body, nil)
+    local ok = (spell == wantSpell) and (status == (wantStatus or "cast"))
+    if ok then
+        passed = passed + 1
+        print(string.format("  ok   %s", label))
+    else
+        failed = failed + 1
+        print(string.format("  FAIL %s\n         want %s/%s  got %s/%s",
+            label, tostring(wantSpell), tostring(wantStatus or "cast"),
+            tostring(spell), tostring(status)))
+    end
+end
+
+--[[ The feral cat priority list ----------------------------------------- ]]
+
+-- Written with unique prefixes and one spell ID. No aliases involved:
+-- "Tiger" and "Savage" are unique in the spellbook, "Mangle" is not, so
+-- Mangle (Cat) is referenced by ID.
+local MANGLE_CAT = 48566
+
+local FERAL =
+    "[energy<40]Tiger;" ..
+    "[cd:Tiger>15]Berserk;" ..
+    "[cp>0,nobuff]Savage;" ..
+    "[buff:Clearcast]Shred;" ..
+    "[cp=5,nodebuff]Rip;" ..
+    "[nodebuff]Rake;" ..
+    "[nodebuff]" .. MANGLE_CAT .. ";" ..
+    "[reserve:Savage/Rip/Rake/" .. MANGLE_CAT .. "]Shred"
+
+print("\nferal priority list (" .. #("/cast " .. FERAL) .. " chars with /cast)")
+
+reset()
+state.energy = 20
+buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle (Cat)")
+check("low energy, TF ready -> Tiger's Fury", FERAL, "Tiger's Fury")
+
+reset()
+state.energy = 80
+state.cooldowns["Tiger's Fury"] = 20
+buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle (Cat)")
+check("TF on long cooldown -> Berserk", FERAL, "Berserk")
+
+reset()
+state.energy = 80
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+check("combo points, no Savage Roar -> Savage Roar", FERAL, "Savage Roar")
+
+reset()
+state.energy = 80
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar"); buff("Clearcasting")
+check("Clearcasting proc -> Shred", FERAL, "Shred")
+
+reset()
+state.energy = 80
+state.cp = 5
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar")
+check("5 combo points, no Rip -> Rip", FERAL, "Rip")
+
+reset()
+state.energy = 80
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar"); debuff("Rip")
+check("Rake missing -> Rake", FERAL, "Rake")
+
+reset()
+state.energy = 80
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar"); debuff("Rip"); debuff("Rake")
+check("Mangle missing -> Mangle (Cat)", FERAL, "Mangle (Cat)")
+
+reset()
+state.energy = 100
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar", 20); debuff("Rip", 15); debuff("Rake", 8); debuff("Mangle (Cat)", 10)
+check("everything up, energy to spare -> Shred", FERAL, "Shred")
+
+reset()
+state.energy = 70
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar", 4); debuff("Rip", 3); debuff("Rake", 1); debuff("Mangle (Cat)", 2)
+check("everything expiring at once -> hold energy", FERAL, nil, "none")
+
+reset()
+state.energy = 15
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar"); debuff("Rip")
+check("Rake due but unaffordable -> pool, not Shred", FERAL, nil, "pool")
+
+--[[ Core semantics ------------------------------------------------------ ]]
+
+print("\nsemantics")
+
+reset()
+state.cooldowns["Rake"] = 10
+debuff("Rip")
+check("cooldown skip falls through", "[nodebuff]Rake;[nodebuff]Rip;Shred", "Shred")
+
+reset()
+state.cooldowns["Rake"] = 10
+check("[force] defeats the cooldown skip", "[force,nodebuff]Rake;Shred", "Rake")
+
+reset()
+state.energy = 10
+check("unaffordable pools by default", "[nodebuff]Rake;Shred", nil, "pool")
+
+reset()
+state.energy = 10
+check("[nopool] falls through instead", "[nopool,nodebuff]Rake;[nopool]Shred", nil, "none")
+
+reset()
+state.energy = 50
+check("bare fallback clause always matches", "[cp>4]Rip;Rake", "Rake")
+
+reset()
+buff("Savage Roar", 2)
+check("aura seconds comparison", "[buff:Savage<3s]Savage;Shred", "Savage Roar")
+
+reset()
+buff("Savage Roar", 20)
+check("aura seconds comparison, not yet", "[buff:Savage<3s]Savage;Shred", "Shred")
+
+reset()
+state.energy = 100
+debuff("Rake"); state.auras.target["Rake"].mine = false
+check("another player's debuff is not yours", "[nodebuff]Rake;Shred", "Rake")
+
+reset()
+state.energy = 100
+debuff("Rake"); state.auras.target["Rake"].mine = false
+check("anydebuff accepts any caster", "[noanydebuff]Rake;Shred", "Shred")
+
+reset()
+state.energy = 100
+check("lua escape hatch", "[lua:UnitPower('player', 3) > 50]Shred;Rake", "Shred")
+
+reset()
+state.energy = 50   -- below the lua threshold but still enough for Rake
+check("lua escape hatch, false branch", "[lua:UnitPower('player', 3) > 50]Shred;Rake", "Rake")
+
+reset()
+state.energy = 100
+check("multiple groups are OR'd", "[cp>4][energy>50]Shred;Rake", "Shred")
+
+reset()
+check("spell ID reference", "[nodebuff:48566]48566", "Mangle (Cat)")
+
+reset()
+print("\nresolution")
+local name, reason = DSL.ResolveVerbose("Mangle")
+if name then
+    failed = failed + 1
+    print("  FAIL ambiguous prefix should not resolve, got " .. tostring(name))
+else
+    passed = passed + 1
+    print("  ok   ambiguous prefix rejected: " .. tostring(reason))
+end
+
+local exact = DSL.ResolveVerbose("Shred")
+if exact == "Shred" then
+    passed = passed + 1
+    print("  ok   exact name resolves")
+else
+    failed = failed + 1
+    print("  FAIL exact name: got " .. tostring(exact))
+end
+
+print(string.format("\n%d passed, %d failed\n", passed, failed))
+if failed > 0 then os.exit(1) end

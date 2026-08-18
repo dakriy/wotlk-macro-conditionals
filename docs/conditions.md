@@ -52,7 +52,8 @@ You rarely need `ready` — clauses skip themselves on cooldown already.
 ## Auras
 
 No operator = presence. A number compares stacks. An `s` suffix compares
-remaining seconds. Absent auras read as zero of both.
+remaining seconds. Absent auras read as zero of both. In every row `[:name]` is
+optional and defaults to the clause's spell.
 
 | Condition | Unit | Caster |
 |---|---|---|
@@ -68,6 +69,9 @@ remaining seconds. Absent auras read as zero of both.
 [noanydebuff:Mangle (Cat)]Mangle (Cat)     any feral's Mangle counts
 [unitbuff:Power Word: Shield]              on your target
 ```
+
+So `[cp=5,nodebuff]Rip` means `[cp=5,nodebuff:Rip]Rip` — your Rip missing from
+*unit*, not from you.
 
 Aura names do not have to be spells you know — `Clearcasting`, `Fingers of
 Frost` and `Hot Streak` are procs with no spellbook entry. They are matched

@@ -171,6 +171,10 @@ One earlier proposed fix — flipping the `ja` at file offset `0x129FDC` — was
 discarded: both paths converge at `0x52ac12`, so it would only have
 suppressed the log line while the client still refused to run.
 
+`tools/check-interface-patch.py` reports the state of each of the six sites the
+patch rewrites, so a partial patch is visible — the patcher itself hides one,
+printing `Error: Pattern not found` on every line even when it succeeds.
+
 ## A shadowed global, not a client quirk: guarding against the dev addon
 
 Not a discovery about the client — a self-inflicted failure mode worth

@@ -38,7 +38,7 @@ Installing therefore requires two client changes, both covered in
 1. **A one-time binary patch.** A stock client signature-checks its interface
    files and refuses to start if any differ.
    [Project Reforged's patcher](https://github.com/Stormhand-dev/WoW-3.3.5-Patcher---Project-Reforged)
-   removes that check in 12 bytes.
+   removes that check.
 2. **A patch MPQ** carrying the eight engine modules plus lightly edited copies
    of `FrameXML.toc` and `ChatFrame.lua`.
 
@@ -108,6 +108,7 @@ Ambiguity is a hard error, reported at authoring time.
 ```
 src/Interface/FrameXML/      the engine, one file per concern
   (FrameXML.toc, ChatFrame.lua are generated from YOUR client — gitignored)
+tools/check-interface-patch.py  confirm the Wow.exe patch took
 tools/prepare-framexml.py    patch your client's FrameXML.toc + ChatFrame.lua
 tools/build-mpq.sh           package src/ into a patch archive
 tools/make-dev-addon.sh      dev harness for fast iteration (cannot cast)
@@ -124,7 +125,7 @@ docs/TECHNICAL_DETAILS.md    how it works, and why each design choice was made
 **Working end to end on a live 3.3.5a client.** Casting, conditions, spell
 resolution, and action-button icon/cooldown tracking all confirmed in game.
 
-The decision logic is tested independently — `lua5.1 tools/test.lua` runs 25
+The decision logic is tested independently — `lua5.1 tools/test.lua` runs 31
 cases covering the feral rotation and the core semantics against stubbed APIs,
 with no client involved.
 

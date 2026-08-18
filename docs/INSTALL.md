@@ -24,7 +24,7 @@ cannot do this — see [why](#why-not-an-addon) at the bottom.
 lua5.1 tools/test.lua
 ```
 
-25 cases covering the feral priority list and the core semantics against
+31 cases covering the feral priority list and the core semantics against
 stubbed APIs. If this fails, nothing downstream is worth attempting.
 
 ---
@@ -62,20 +62,18 @@ cp Wow.exe "<WoW>/Wow.exe"
 
 **The patcher prints `Error: Pattern not found` on every line even when it
 succeeds** — it appears to rescan after replacing. Ignore its output entirely
-and check the bytes:
+and check the result instead:
 
 ```bash
-cmp -l "<WoW>/Wow.exe.orig" "<WoW>/Wow.exe" | wc -l    # expect 12
+./tools/check-interface-patch.py "<WoW>/Wow.exe"
 ```
 
-Twelve bytes across six sites. The patch forces the interface signature
-comparison to always report a match (`mov eax,1` → `mov eax,3`, plus two
-conditional jumps made unconditional); `3` is the success index in the caller's
-`cmp eax,3 / jmp [eax*4+...]` switch at `0x52abd9`.
+It checks each of the six places the patch changes and tells you if any of them
+did not take, which the patcher's own output will not. Anything other than
+"bypass is applied" means restore your backup and run the patcher again.
 
-One of the seven patterns (`00 A1 26`) finds nothing on a pristine executable.
-That is expected — per the patcher's README it detects an older patch from a
-different tool.
+It does not mind if you have the patcher's other patches (4 GB RAM limit, mouse
+camera fix) installed too.
 
 To revert: restore `Wow.exe.orig`.
 

@@ -27,12 +27,16 @@ engine modules, the tools/, and the documentation.
 
 It does NOT cover, and this repository does not redistribute:
 
-  * Blizzard Entertainment's FrameXML.toc and ChatFrame.lua. These are
-    generated locally from your own client by tools/prepare-framexml.py and
-    are gitignored.
+  * Blizzard Entertainment's FrameXML.toc and ChatFrame.lua. install.py reads
+    these out of your own client, edits them in memory, and writes them into
+    the patch archive it installs; no copy of either is kept here.
 
-  * Project Reforged's WoW 3.3.5 Patcher, which is a separate third-party
-    project used for the binary patch step:
+  * Blizzard's Wow.exe. tools/patch-wow-exe.py modifies your own copy in
+    place, after backing it up; no executable is distributed here.
+
+  * Project Reforged's WoW 3.3.5 Patcher, a separate third-party project that
+    makes the same interface-check edits and is referenced in the docs as an
+    alternative:
     https://github.com/Stormhand-dev/WoW-3.3.5-Patcher---Project-Reforged
 
 World of Warcraft is a trademark of Blizzard Entertainment. This project is

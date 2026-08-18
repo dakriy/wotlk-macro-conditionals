@@ -15,14 +15,14 @@ build/
 *.MPQ
 *.mpq
 
-# Extracted client files, wherever people put them while following INSTALL.md.
+# Client files extracted by hand, from before install.py did this in memory.
 extracted/
 client/
 fx/
 fxall/
 Interface/
 
-# The game binary, and the patcher's backup of it. Never commit either.
+# The game binary, and install.py's backup of it. Never commit either.
 *.exe
 Wow.exe.orig
 

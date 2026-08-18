@@ -12,7 +12,7 @@
 # What you get is the parser, the condition library and `/mdsl explain`, which
 # is where nearly all the development time goes anyway.
 #
-# Workflow: build and debug the priority logic here, then run build-mpq.sh.
+# Workflow: build and debug the priority logic here, then run install.py.
 
 set -euo pipefail
 

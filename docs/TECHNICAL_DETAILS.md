@@ -91,7 +91,7 @@ obstacle — "we can't get to this table from outside the file" — is the same
 property that makes casting from it work at all.
 
 The fix is to inject the `/mcast` registration directly into `ChatFrame.lua`
-during the FrameXML patch step (`tools/prepare-framexml.py`), rather than
+during the FrameXML patch step (`tools/framexml_patch.py`), rather than
 registering from an addon. That's only possible because the client's
 signature check has already been defeated by the binary patch described
 below — patched FrameXML content requires a patched client, full stop.
@@ -163,17 +163,29 @@ called from `0x52abd1`:
 0052abde  jmp [eax*4+0x52aeb4] ; 0..3; index 3 is success
 ```
 
-The Project Reforged `patch-004` byte patches force this comparison to
-return 3 unconditionally, which is what makes the FrameXML/Lua changes here
-possible at all. See `INSTALL.md` §1b for the install steps.
+Six byte edits force this comparison to return 3 unconditionally, which is
+what makes the FrameXML/Lua changes here possible at all. `tools/wow_exe_patch.py`
+holds them as a table of (original, replacement) byte strings; `install.py`
+surveys every site before it writes anything and reports them under `--check`.
+
+These are the same edits as Project Reforged's `patch-004`, deliberately: a
+copy de-patched from a Reforged-patched `Wow.exe` and then run through
+`install.py` comes back byte-identical. Shipping our own means the install
+needs no Windows tool under wine, and that patching can be idempotent: an
+already-patched client is a no-op, and a half-patched one is refused rather
+than finished blindly. `patch-004`'s seventh line, `00 A1 26` → `00 16 4E`, is
+neither applied nor checked: it touches a PE checksum rather than the
+signature check, and at three bytes the replacement already occurs twice in a
+pristine binary, so its presence proves nothing either way.
 
 One earlier proposed fix — flipping the `ja` at file offset `0x129FDC` — was
 discarded: both paths converge at `0x52ac12`, so it would only have
 suppressed the log line while the client still refused to run.
 
-`tools/check-interface-patch.py` reports the state of each of the six sites the
-patch rewrites, so a partial patch is visible — the patcher itself hides one,
-printing `Error: Pattern not found` on every line even when it succeeds.
+Both tools report per site rather than in aggregate, so a partial patch is
+visible as such — worth having, since Reforged's own patcher prints
+`Error: Pattern not found` on every line even when it succeeds, and gives no
+usable signal at all.
 
 ## A shadowed global, not a client quirk: guarding against the dev addon
 
@@ -192,6 +204,51 @@ was silently dead.
 The fix is `MACRODSL_SHADOWED`: the FrameXML copy marks itself
 `fromFrameXML`, and every module refuses to load over it if an addon copy
 tries, printing the addon folder to delete instead of failing silently.
+
+## What the two patched files actually get, and how they are packaged
+
+`tools/framexml_patch.py` makes exactly two edits, both additive:
+
+- **`FrameXML.toc`** — the eight `MacroDSL_*.lua` lines appended at the end, so
+  the engine loads last, after everything it hooks.
+- **`ChatFrame.lua`** — a short block registering `/mcast` and `/mc` in
+  `SecureCmdList`, inserted immediately after Blizzard's own `/cast`
+  registration. Placement matters: it must land before the loop at
+  ChatFrame.lua:1419 that hashes `SecureCmdList` into `hash_SecureCmdList`, or
+  the command is never reachable.
+
+Both edits detect line endings from the file itself, and the ChatFrame anchor
+must match exactly once — so a build that differs fails loudly rather than
+being quietly mis-patched.
+
+The files never touch disk in between: `install.py` reads them out of the
+client's archive, patches them in memory, and writes them into the new one.
+
+`tools/mpq.py` packs that archive as MPQ **v2** with backslash internal paths,
+matching Blizzard's own, and stores every file uncompressed — these are a few
+hundred KB of Lua, and compression would only add a second thing that has to be
+exactly right for the client to boot. Reading is the harder half: every file in
+the 3.3.5a locale archives is zlib in 4 KB sectors with per-sector CRCs
+(flags `0x84000200`, uniformly, across ~17,000 entries in `locale-enUS`,
+`base-enUS` and the `patch-enUS` chain), so that is the one path implemented;
+PKWARE implode, bzip2, LZMA and the audio codecs raise instead of being guessed
+at. The reader was checked against 120 random files extracted with `smpq`,
+including binary `.blp` textures — all byte-identical.
+
+Patch archives load in ascending order (`patch-<locale>-2` through `-9`, then
+`-A` through `-Z`) with later winning, and the loader stops at the first gap.
+`install.py` therefore reads FrameXML from the highest archive that is not
+ours, and writes to the slot immediately above it, rather than hardcoding `-4`.
+FrameXML lives in the **locale** archives, not the base ones, which is why the
+name is locale-qualified.
+
+Loose files under `Interface/FrameXML` are not read at all; only
+`Interface/AddOns` is loaded from disk. That is why every engine change
+normally means rebuilding the archive and restarting the client, and why
+`tools/make-dev-addon.sh` exists: it packages the parser and conditions as an
+evaluation-only addon that can be reloaded with `/reload`. It cannot cast, by
+design — see the shadowing section above for what happens if it is left
+installed alongside a real build.
 
 ## Why `reserve` only models energy regen
 

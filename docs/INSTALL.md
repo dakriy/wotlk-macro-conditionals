@@ -1,225 +1,171 @@
 # Installing
 
-wotlk-macro-conditionals installs into the client as **MacroDSL** — that is the
-Lua namespace, the `/mdsl` command and the `MacroDSL_*.lua` module names. The
-repository name describes what it is; the in-game name is what you type.
+This installs the macro system into your WoW client, where it shows up as
+**MacroDSL** — you type `/mcast` to use it and `/mdsl` to check on it.
 
-Verified working on WoW 3.3.5a enUS build 12340.
+It is one command. Nothing here is permanent: [uninstalling](#undoing-it-all)
+is one command too.
 
-Two things get modified, and both are required:
+## Before you start
 
-| What | Why |
+**You need WoW 3.3.5a, enUS, build 12340.** Other builds will not work. To
+check, look at the bottom-left corner of the login screen — it should read
+`3.3.5a (12340)`.
+
+**Close the game before you start.**
+
+**You need Python 3.** Nothing else — no MPQ tools, no patchers, no
+compilers.
+
+- **Linux**: you almost certainly already have it. If not, install the
+  `python` (or `python3`) package.
+- **Windows**: download it from
+  [python.org](https://www.python.org/downloads/windows/), and on the first
+  screen of the installer tick **"Add python.exe to PATH"**.
+
+**In the commands below, replace `<WoW>` with the folder your game is in** —
+the one containing `Wow.exe` and the `Data` folder. Keep the quotes; they are
+what makes spaces in the path work.
+
+---
+
+## Step 1 — Run the installer
+
+Open a terminal in this project's folder — on Windows, press Win+R, type
+`powershell`, Enter, and `cd` to wherever you unpacked it.
+
+**On Linux**
+
+```bash
+python3 install.py "<WoW>"
+```
+
+**On Windows**
+
+```powershell
+py install.py "<WoW>"
+```
+
+That's the whole install. It prints what it did:
+
+```
+Game folder:  /home/you/games/World of Warcraft
+Locale:       enUS
+
+1/3  Client binary
+     patched 6 sites, original saved as Wow.exe.orig
+2/3  Interface files
+     read FrameXML.toc and ChatFrame.lua from patch-enUS-3.MPQ
+3/3  Patch archive
+     wrote patch-enUS-4.MPQ (10 files, 195 KB)
+```
+
+If it stops, it says why and leaves everything as it found it.
+
+<details>
+<summary>What those three steps are</summary>
+
+1. The game checks its own interface files and refuses to start if any of them
+   changed, so that check gets switched off — six bytes of `Wow.exe`, with
+   your original saved next to it as `Wow.exe.orig`. If you have previously
+   run [Project Reforged's patcher](https://github.com/Stormhand-dev/WoW-3.3.5-Patcher---Project-Reforged),
+   this is already done and the installer says so and moves on.
+2. Two of the game's own interface files need a few lines added, so they are
+   read out of the game's archives and edited in memory. Blizzard's files are
+   never modified where they sit, and none of them are shipped in this
+   project.
+3. Everything — the edited copies and the MacroDSL engine — is written into a
+   single new file in your `Data` folder. That one file is the whole
+   installation.
+
+</details>
+
+---
+
+## Step 2 — Check it in game
+
+Start WoW and log in. Type these in chat:
+
+```
+/mdsl                                        should say the engine is loaded
+/mdsl check Icy                              should resolve to Icy Touch
+/mcast Icy Touch                             should cast it
+/mcast [runicpower>=40]Death Coil;Icy Touch  should pick based on your resources
+```
+
+Then put a `/mcast` line into a normal macro and drag it to your action bar.
+The icon should change to whatever the next press will cast.
+
+That's it. See [syntax.md](syntax.md) and [examples.md](examples.md) for what
+you can write.
+
+---
+
+## When something doesn't work
+
+Run the installer with `--check`. It reports what is installed and changes
+nothing:
+
+```bash
+python3 install.py "<WoW>" --check
+```
+
+| What you see | What it means |
 |---|---|
-| `Wow.exe` | the client signature-checks its interface files and **refuses to start** if any differ |
-| `FrameXML.toc` + `ChatFrame.lua` | our modules must load, and `/mcast` must register on the secure command path |
+| *"Your game interface files are corrupt"* on the loading screen | The binary patch is missing or partial. `--check` will say which. |
+| `/mdsl` isn't recognised at all | The game isn't reading the new file. `--check` will say whether the archive is installed. |
+| `/mdsl` answers, icons update, but nothing ever casts | You have the development add-on installed. Delete `<WoW>/Interface/AddOns/MacroDSLDev`. |
+| A button does nothing when you press it | Usually correct behaviour — it's waiting for enough energy. Type `/mdsl explain <your macro line>` to see exactly what it decided and why. |
+| Something is behaving badly and you want it to stop | `/mdsl safe` turns it off for the rest of the session. |
 
-There is no configuration-only or addon-only install. An addon physically
-cannot do this — see [why](#why-not-an-addon) at the bottom.
+`/mdsl explain` is the tool to reach for first for anything unexpected: it
+walks through your macro line by line with your live values and casts nothing.
+
+The engine also switches itself off rather than misbehaving if it ever hits an
+internal error, so the worst case is a button that does nothing — never a dead
+action bar.
+
+If you change anything in the project and want it in the game, just run the
+installer again; it replaces what it wrote last time.
 
 ---
 
-## 0. Confirm the logic — no client needed
+## Undoing it all
 
 ```bash
-lua5.1 tools/test.lua
+python3 install.py "<WoW>" --uninstall
 ```
 
-31 cases covering the feral priority list and the core semantics against
-stubbed APIs. If this fails, nothing downstream is worth attempting.
-
----
-
-## 1. Patch the client binary
-
-**Required.** Without it the client dies on the loading screen with *"Your game
-interface files are corrupt"* — see `TECHNICAL_DETAILS.md`, "The client
-signature-checks FrameXML".
-
-Confirm your build first; the patcher is enUS build 12340 only:
+That deletes the file it added. It leaves `Wow.exe` patched, because that
+patch only stops the game rejecting modified interface files and does nothing
+on its own — but if you want the executable back as it was:
 
 ```bash
-strings -n 4 "<WoW>/Wow.exe" | grep -xE "12340|3\.3\.5"
+python3 install.py "<WoW>" --uninstall --restore-exe
 ```
 
-Both should appear, adjacent, near `RELEASE_BUILD`.
-
-Use [Project Reforged's patcher](https://github.com/Stormhand-dev/WoW-3.3.5-Patcher---Project-Reforged).
-Only `patch-004` is needed; its other patches are unrelated (RAM limit, mouse
-smoothing). Following that project's own README:
-
-```bash
-# 1. put Wow.exe next to the patcher files
-cd WoW-3.3.5-Patcher---Project-Reforged/extracted
-cp "<WoW>/Wow.exe" .
-
-# 2. run it (wine on Linux)
-WINEDEBUG=-all wine cmd /c patch-004-allow_interface_edit.bat
-
-# 3. back up the original, then install the patched copy
-cp "<WoW>/Wow.exe" "<WoW>/Wow.exe.orig"
-cp Wow.exe "<WoW>/Wow.exe"
-```
-
-**The patcher prints `Error: Pattern not found` on every line even when it
-succeeds** — it appears to rescan after replacing. Ignore its output entirely
-and check the result instead:
-
-```bash
-./tools/check-interface-patch.py "<WoW>/Wow.exe"
-```
-
-It checks each of the six places the patch changes and tells you if any of them
-did not take, which the patcher's own output will not. Anything other than
-"bypass is applied" means restore your backup and run the patcher again.
-
-It does not mind if you have the patcher's other patches (4 GB RAM limit, mouse
-camera fix) installed too.
-
-To revert: restore `Wow.exe.orig`.
+Nothing else is touched. None of Blizzard's files were changed where they sit.
 
 ---
 
-## 2. Extract FrameXML from your client
+## Giving it to other people
 
-FrameXML lives in the **locale** archives, and later patch archives win:
+They need the patched `Wow.exe` as well as the archive, which is a real cost: a
+modified executable often trips antivirus, and it's a much bigger ask than
+handing someone a file to drop in.
 
-```
-Data/<locale>/locale-<locale>.MPQ
-Data/<locale>/patch-<locale>.MPQ
-Data/<locale>/patch-<locale>-2.MPQ
-Data/<locale>/patch-<locale>-3.MPQ     <- highest wins
-```
-
-Pull out at least `Interface\FrameXML\FrameXML.toc` and
-`Interface\FrameXML\ChatFrame.lua` with Ladik's MPQEditor, StormLib, or any MPQ
-reader. Take each from the **highest-numbered archive that contains it**.
-
-Blizzard's originals are never shipped in this repo — extract your own.
+Anyone who doesn't install it isn't broken or disadvantaged. They just don't
+have a `/mcast` command.
 
 ---
 
-## 3. Prepare the two patched files
+## Why it has to patch the game
 
-```bash
-./tools/prepare-framexml.py /path/to/extracted/Interface/FrameXML
-```
+Short version: an add-on physically cannot do this. WoW deliberately blocks
+add-ons from picking a spell based on what's happening and then casting it, and
+that block has no way around it from add-on code. The only place that
+restriction doesn't apply is the game's own interface files — which are
+signature-checked, hence the patch.
 
-Writes into `src/Interface/FrameXML/`:
-
-- **`FrameXML.toc`** — eight `MacroDSL_*.lua` lines appended so our code loads
-  last, after everything it hooks.
-- **`ChatFrame.lua`** — 12 lines registering `/mcast` and `/mc` in
-  `SecureCmdList`, inserted right after Blizzard's own `/cast` registration and
-  well before the loop that hashes it into `hash_SecureCmdList`.
-
-Line endings are preserved, the anchor must match exactly once (it fails loudly
-on a different build), and it refuses to run twice on the same file.
-
----
-
-## 4. Build and install
-
-```bash
-./tools/build-mpq.sh
-cp build/patch-enUS-4.MPQ "<WoW>/Data/enUS/"
-```
-
-Needs `smpq` (Arch: AUR) or MPQEditor. Produces an MPQ **v2** archive with
-backslash internal paths, matching Blizzard's own.
-
-Patch archives load ascending — `patch-<locale>-4` through `-9`, then `-A`
-through `-Z` — with later winning. **Do not leave a gap**: the stock chain ends
-at `-3`, so use `-4`.
-
-**Delete the development addon if you ever installed it:**
-
-```bash
-rm -rf "<WoW>/Interface/AddOns/MacroDSLDev"
-```
-
-Addons load *after* FrameXML, so leaving it installed shadows the engine with a
-tainted copy. Everything still looks loaded — `/mdsl` answers, action button
-icons update — but casting silently stops. The engine now detects this and says
-so, but the folder should not be there.
-
----
-
-## 5. Verify in game
-
-```
-/mdsl                                        engine loaded?
-/mdsl check Icy                              resolves to Icy Touch
-/mdsl check Death                            reports an ambiguity, naming each match
-/mcast Icy Touch                             casts?
-/mcast [runicpower>=40]Death Coil;Icy Touch  condition drives the choice?
-```
-
-Then put a `/mcast` line in a macro on an action bar — the icon should track the
-ability the next press will use, with its cooldown sweep.
-
-`/mdsl explain <body>` traces every clause and condition with live values and
-casts nothing. It is the first thing to reach for when a button does nothing.
-
-`/mdsl safe` reverts to no-op for the session. The engine also flips itself into
-safe mode automatically if the evaluator ever throws, so a bug degrades to
-"does nothing" rather than a dead action bar.
-
-Check `Logs/FrameXML.log` — line 1 should **not** say `FrameXML is modified or
-corrupt`. If it does, the binary patch did not take.
-
----
-
-## Iterating on the engine
-
-The client will not load loose files for `Interface/FrameXML`, so every change
-normally means rebuild the MPQ and restart.
-
-`./tools/make-dev-addon.sh "<WoW>/Interface/AddOns"` builds an evaluation-only
-addon for fast `/reload` iteration of the parser and conditions. It cannot cast,
-by design. **Delete it before installing the real build.**
-
----
-
-## Distributing to players
-
-Players need the patched `Wow.exe` *and* the MPQ. That is a real cost — a
-modified executable trips antivirus and is a much harder ask than dropping in a
-file. Budget for it.
-
-Players without the patch are not broken and not disadvantaged: they simply have
-no `/mcast` command.
-
----
-
-## Uninstalling
-
-```bash
-rm "<WoW>/Data/enUS/patch-enUS-4.MPQ"
-mv "<WoW>/Wow.exe.orig" "<WoW>/Wow.exe"
-```
-
-Nothing else is touched. No Blizzard file is modified in place — the patched toc
-and `ChatFrame.lua` exist only inside the patch archive, which the client stops
-reading the moment it is removed.
-
----
-
-## Why not an addon
-
-Taint. Choosing a spell from game state and then casting it is exactly what the
-protected-function system exists to prevent, and an addon cannot do it.
-
-We hit this concretely. An early build registered `/mcast` in the global
-`SlashCmdList`, which looked safe because it added rather than replaced. But
-every addon writes into that table, so merely iterating it to find the command
-taints the execution path:
-
-```
-AddOn ACP attempted to call a forbidden function CastSpellByName
-from a tainted execution path
-```
-
-`SecureCmdList` is a file-local in `ChatFrame.lua` precisely so addons cannot
-reach it — which is why registering there works, and why the only way in is to
-edit that file. See `TECHNICAL_DETAILS.md`, "Why `/mcast` registers through
-`SecureCmdList`".
+The long version, with the specific functions and failure messages involved, is
+in [TECHNICAL_DETAILS.md](TECHNICAL_DETAILS.md).

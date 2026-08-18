@@ -1,8 +1,10 @@
-# MacroDSL
+# wotlk-macro-conditionals
 
-Extended macro conditionals for a WoW 3.3.5a client. Adds health, resource,
-cooldown, aura, and predicate-targeting conditions to the macro language, so a
-full DPS priority list fits in one ordinary macro.
+Extended macro conditionals for World of Warcraft 3.3.5a (WotLK). Adds health,
+resource, cooldown, aura and predicate-targeting conditions to the macro
+language, so a full DPS priority list fits in one ordinary macro.
+
+Installs as **MacroDSL** in game — `/mcast` to use it, `/mdsl` to debug it.
 
 ```
 /mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage;[buff:Clearcast]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]48566;[reserve:Savage/Rip/Rake/48566]Shred

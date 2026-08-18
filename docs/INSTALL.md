@@ -1,4 +1,8 @@
-# Installing MacroDSL
+# Installing
+
+wotlk-macro-conditionals installs into the client as **MacroDSL** — that is the
+Lua namespace, the `/mdsl` command and the `MacroDSL_*.lua` module names. The
+repository name describes what it is; the in-game name is what you type.
 
 Verified working on WoW 3.3.5a enUS build 12340.
 

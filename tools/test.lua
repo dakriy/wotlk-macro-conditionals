@@ -4,7 +4,7 @@
     Runs the parser and evaluator under Lua 5.1 against stubbed WoW APIs, so
     the decision logic can be exercised without a game client.
 
-        cd macro-dsl && lua5.1 tools/test.lua
+        cd wotlk-macro-conditionals && lua5.1 tools/test.lua
 
     This verifies the logic, not the integration. Everything that only exists
     inside the client — taint, protected functions, MPQ loading, the

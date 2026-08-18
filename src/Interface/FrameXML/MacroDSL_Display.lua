@@ -7,8 +7,8 @@
 
     This does NOT go through GetMacroSpell. That function exists in Wow.exe but
     is referenced nowhere in FrameXML — verified across the whole extracted
-    corpus (VERIFY.md R2). Action buttons resolve their appearance from the C
-    action-slot API against the slot ID:
+    corpus — see TECHNICAL_DETAILS.md. Action buttons resolve their appearance
+    from the C action-slot API against the slot ID:
 
         ActionButton.lua:169   local texture = GetActionTexture(action)
         ActionButton.lua:347   local start, duration = GetActionCooldown(self.action)

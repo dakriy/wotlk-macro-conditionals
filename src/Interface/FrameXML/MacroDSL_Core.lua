@@ -86,6 +86,18 @@ DSL.POWER = {
     runicpower  = 6,
 }
 
+-- Regeneration [reserve] credits while simulating a plan, per second, by power
+-- type. Energy is the only pool worth modelling: it refills off a clock at a
+-- rate nothing in 3.3.5a changes. Mana during a sustained rotation is bound by
+-- the five-second rule -- spirit regen is off while you are casting, leaving
+-- only MP5 and Replenishment -- and rage and runic power are produced by combat
+-- events rather than time, so none of them can be predicted from a timestamp.
+-- Absent an entry, [reserve] credits nothing and degenerates to a plain budget
+-- sum: conservative rather than wrong.
+DSL.POWER_REGEN = {
+    [DSL.POWER.energy] = DSL.ENERGY_REGEN,
+}
+
 --[[ Small utilities ------------------------------------------------------ ]]
 
 function DSL.Trim(s)
@@ -190,7 +202,8 @@ end
 -- Power cost of a spell, as the client currently computes it (talents and
 -- glyphs included), plus the power type it draws from.
 -- GetSpellInfo returns: name, rank, icon, cost, isFunnel, powerType, castTime,
--- minRange, maxRange  (verified against the 3.3.5a client — see VERIFY.md C5).
+-- minRange, maxRange  (checked against the 3.3.5a client — see
+-- TECHNICAL_DETAILS.md, "Client API details this design depends on").
 function DSL.SpellCost(name)
     if not name then return nil end
     return (select(4, GetSpellInfo(name)))

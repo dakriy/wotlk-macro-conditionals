@@ -8,8 +8,8 @@
 
     This verifies the logic, not the integration. Everything that only exists
     inside the client — taint, protected functions, MPQ loading, the
-    GetMacroSpell override — is listed in VERIFY.md and has to be tested in
-    game.
+    GetMacroSpell override — is covered in TECHNICAL_DETAILS.md and has to be
+    tested in game.
 -----------------------------------------------------------------------------]]
 
 --[[ Mock game state ------------------------------------------------------ ]]
@@ -18,6 +18,7 @@ local now = 1000
 
 local state = {
     energy = 100, maxEnergy = 100,
+    mana = 10000, maxMana = 10000,
     cp = 0,
     health = { player = 100, target = 100 },
     maxHealth = { player = 100, target = 100 },
@@ -29,11 +30,15 @@ local state = {
 local COST = {
     ["Tiger's Fury"] = 0, ["Berserk"] = 0, ["Savage Roar"] = 25,
     ["Rip"] = 30, ["Rake"] = 40, ["Mangle (Cat)"] = 45, ["Shred"] = 60,
+    -- Mana spells, for the non-energy [reserve] path. Moonfire doubles as the
+    -- mixed-pool case: a druid can list it alongside energy abilities.
+    ["Moonfire"] = 500, ["Insect Swarm"] = 400, ["Wrath"] = 300,
 }
 
 local SPELLBOOK = {
     "Tiger's Fury", "Berserk", "Savage Roar", "Rip", "Rake",
     "Mangle (Cat)", "Mangle (Bear)", "Shred", "Ferocious Bite",
+    "Moonfire", "Insect Swarm", "Wrath",
 }
 
 --[[ Stubbed API ---------------------------------------------------------- ]]
@@ -45,15 +50,18 @@ GetSpellName = function(i) return SPELLBOOK[i] end
 local BY_ID = { [48566] = "Mangle (Cat)", [48572] = "Shred", [5217] = "Tiger's Fury" }
 
 -- name, rank, icon, cost, isFunnel, powerType, castTime, minRange, maxRange
-local ENERGY = 3
+local MANA, ENERGY = 0, 3
+local POWER_TYPE = setmetatable(
+    { ["Moonfire"] = MANA, ["Insect Swarm"] = MANA, ["Wrath"] = MANA },
+    { __index = function() return ENERGY end })
 GetSpellInfo = function(name)
     if type(name) == "number" then
         local resolved = BY_ID[name]
         if not resolved then return nil end
-        return resolved, nil, "icon", COST[resolved] or 0, nil, ENERGY
+        return resolved, nil, "icon", COST[resolved] or 0, nil, POWER_TYPE[resolved]
     end
     for _, s in ipairs(SPELLBOOK) do
-        if s == name then return s, nil, "icon", COST[s] or 0, nil, ENERGY end
+        if s == name then return s, nil, "icon", COST[s] or 0, nil, POWER_TYPE[s] end
     end
     return nil
 end
@@ -62,8 +70,19 @@ UnitClass = function() return "Druid", "DRUID" end
 UnitExists = function(u) return u == "player" or u == "target" end
 UnitHealth = function(u) return state.health[u] or 0 end
 UnitHealthMax = function(u) return state.maxHealth[u] or 1 end
-UnitPower = function(_, t) return (t == 3 or t == nil) and state.energy or 0 end
-UnitPowerMax = function(_, t) return (t == 3 or t == nil) and state.maxEnergy or 1 end
+-- nil means "the unit's current power type", which for our cat druid is energy.
+-- A pool the unit does not have reads 0, as it does on a live client -- that is
+-- the behaviour [reserve] used to trip over.
+UnitPower = function(_, t)
+    if t == ENERGY or t == nil then return state.energy end
+    if t == MANA then return state.mana end
+    return 0
+end
+UnitPowerMax = function(_, t)
+    if t == ENERGY or t == nil then return state.maxEnergy end
+    if t == MANA then return state.maxMana end
+    return 1
+end
 GetComboPoints = function() return state.cp end
 GetUnitSpeed = function() return 0 end
 GetActiveTalentGroup = function() return 1 end
@@ -113,7 +132,7 @@ GetSpellCooldown = function(name)
 end
 
 -- Only the first return is consulted now; affordability is computed from
--- GetSpellInfo cost vs UnitPower. See VERIFY.md U1.
+-- GetSpellInfo cost vs UnitPower. See TECHNICAL_DETAILS.md, "Open semantics".
 IsUsableSpell = function() return true end
 
 SlashCmdList = {}
@@ -152,6 +171,7 @@ local passed, failed = 0, 0
 
 local function reset()
     state.energy, state.cp = 100, 0
+    state.mana = 10000
     state.auras.player, state.auras.target = {}, {}
     state.cooldowns = {}
     DSL.FlushParseCache()
@@ -332,6 +352,41 @@ check("multiple groups are OR'd", "[cp>4][energy>50]Shred;Rake", "Shred")
 
 reset()
 check("spell ID reference", "[nodebuff:48566]48566", "Mangle (Cat)")
+
+--[[ [reserve] on pools other than energy -------------------------------- ]]
+
+-- Costs: Wrath 300, Moonfire 500, Insect Swarm 400.
+print("\nreserve, non-energy pools")
+
+local MOONKIN = "[reserve:Moonfire/Insect Swarm]Wrath"
+
+reset()
+state.mana = 10000
+check("mana filler with mana to spare", MOONKIN, "Wrath")
+
+reset()
+state.mana = 1300   -- 300 + 500 + 400, exactly
+check("mana filler with the budget exactly covered", MOONKIN, "Wrath")
+
+reset()
+state.mana = 1000   -- short by 200 once both DoTs are paid for
+check("mana filler short of the budget holds", MOONKIN, nil, "none")
+
+reset()
+state.mana = 1000
+debuff("Moonfire", 18); debuff("Insect Swarm", 20)
+check("no regen credited for mana, however distant the expiries",
+    MOONKIN, nil, "none")
+
+reset()
+state.energy = 100  -- Shred costs 60; Moonfire's 500 mana must not be charged
+check("a mana ability in an energy list is skipped, not charged",
+    "[reserve:Moonfire]Shred", "Shred")
+
+reset()
+state.energy = 30   -- and the energy side of a mixed list still counts
+check("the energy half of a mixed list is still paid for",
+    "[reserve:Moonfire/Rake]Shred", nil, "none")
 
 reset()
 print("\nresolution")

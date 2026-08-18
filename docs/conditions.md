@@ -123,10 +123,9 @@ is absent this degrades to "is casting". See `TECHNICAL_DETAILS.md`.
 True when you can cast this clause's spell now **and** still afford to reapply
 every listed ability as it expires, counting regeneration in the meantime.
 
-This is the "do I have energy to spare" test that separates a filler from
+This is the "do I have resources to spare" test that separates a filler from
 pooling. The simulation walks the expiries in ascending order, accruing regen
-(10/sec, flat — energy regen was not haste-scaled until Cataclysm) and paying
-each cost as it comes due, capped at maximum energy.
+and paying each cost as it comes due, capped at the pool's maximum.
 
 Each listed spell is paired with the aura of the **same name**, checked as a
 player buff first and then as your debuff on *unit*. That holds for the WotLK
@@ -135,6 +134,33 @@ now", which errs toward pooling — conservative, not wrong.
 
 Costs come from `GetSpellInfo`, so talents and glyphs are accounted for
 automatically.
+
+### Which pool it reads
+
+Whichever one **this clause's own spell** spends — energy for `Shred`, mana for
+`Wrath`. Listed abilities that spend a different resource are skipped rather
+than charged against the pool, so mixing them is harmless but pointless:
+`[reserve:Moonfire/Rake]Shred` budgets for Rake only.
+
+Only energy accrues over the simulated plan, at a flat 10/sec (energy regen was
+not haste-scaled until Cataclysm). Every other pool credits **no** regeneration,
+which reduces the check to a plain budget sum: *can I pay for all of this out of
+what I have right now?* Mana is left out because the five-second rule means
+spirit regen is off for exactly as long as you are casting, leaving only MP5 and
+Replenishment; rage and runic power come from combat events rather than a clock.
+Crediting nothing makes those pools read pessimistically rather than wrongly.
+
+That pessimism matters when you choose where to use this. For energy, failing
+`reserve` means pooling, which is the correct play — energy caps at 100, so
+waiting has a real payoff. For mana it just means standing still, and mana has
+no cap to waste. A plain floor is usually the better mana idiom:
+
+```
+[mana>20%]Wrath
+```
+
+Reach for `[reserve:…]` on mana only when you specifically want "don't cast
+filler if it would cost me a DoT refresh."
 
 ## lua
 

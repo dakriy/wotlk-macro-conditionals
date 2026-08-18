@@ -189,6 +189,41 @@ The fix is `MACRODSL_SHADOWED`: the FrameXML copy marks itself
 `fromFrameXML`, and every module refuses to load over it if an addon copy
 tries, printing the addon folder to delete instead of failing silently.
 
+## Why `reserve` only models energy regen
+
+`[reserve:…]` picks its pool from the power type of the clause's own spell
+(`GetSpellInfo` index 6, via `DSL.SpellPowerType`), so it reads energy for a
+feral druid and mana for a caster. It originally read energy unconditionally,
+which was worse than simply not supporting other pools: `UnitPower` returns 0
+for a pool the unit doesn't have, and the cost subtracted from it is the
+clause spell's real cost whatever resource that is, so the guard immediately
+below it failed every time. `[reserve:Corruption/Immolate]Shadow Bolt` wasn't
+inert — it was a clause that could never fire, silently taking the rest of the
+priority list with it.
+
+Costs are only commensurable within one pool, so listed abilities whose power
+type differs from the clause's are dropped from the plan rather than charged
+against it. Before, a mixed list would subtract a 500-mana DoT from a 100-point
+energy bar.
+
+Regeneration is credited from `DSL.POWER_REGEN`, which deliberately contains
+energy and nothing else. Energy is the only WotLK pool that refills off a clock
+at a rate nothing modifies — flat 10/sec, not haste-scaled until Cataclysm.
+Mana during a sustained rotation is bound by the five-second rule, so spirit
+regen is off for precisely as long as you're casting and only MP5 and
+Replenishment apply; rage and runic power are produced by combat events, not
+elapsed time. None of those can be predicted from a timestamp, so the
+simulation credits zero and degenerates to a budget sum.
+
+The error direction is the thing to be deliberate about. Zero-regen is
+*pessimistic*, whereas the energy model is mildly optimistic — and the
+consequence of failing differs by pool. For energy, holding is the correct
+rotational play, because the pool caps at 100 and waiting pays off. For mana,
+holding is pure loss: there's no cap to overflow, so a too-conservative check
+just means standing still at 60% mana. That asymmetry, not implementation
+difficulty, is why the docs steer mana users toward a plain `[mana>20%]` floor
+and treat `reserve` on mana as the narrower tool.
+
 ---
 
 ## Client API details this design depends on
@@ -253,6 +288,11 @@ See the `SecureCmdList` section above.
 
 - `reserve` models energy regen as continuous 10/sec; it actually arrives as
   20 per 2-second tick, so the check is optimistic by up to most of one tick.
+- `reserve` credits no regeneration at all on pools other than energy, so on
+  mana it is pessimistic by whatever MP5 and Replenishment would have supplied
+  over the plan. The error direction is deliberate — see "Why `reserve` only
+  models energy regen" above — but it does mean a mana `reserve` holds sooner
+  than a perfectly-informed one would.
 - `DSL.GCD_MAX = 1.5` misreads any ability with a genuine ≤1.5s cooldown as
   ready.
 - Single-action-per-frame relies on `GetTime()` being frame-constant.

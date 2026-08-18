@@ -11,7 +11,7 @@
 #
 # FrameXML lives in the LOCALE archives on WotLK, not the base ones, which is
 # why the default name is locale-qualified. If overrides do not take effect,
-# see docs/VERIFY.md — archive precedence is the first thing to test.
+# see docs/TECHNICAL_DETAILS.md — archive precedence is the first thing to test.
 
 set -euo pipefail
 

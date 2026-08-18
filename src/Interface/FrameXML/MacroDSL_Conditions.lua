@@ -194,7 +194,7 @@ C.casting = function(ctx, cond)
 end
 
 -- NOTE: the notInterruptible return is believed to exist in 3.3.5a but is
--- unverified — see VERIFY.md. If it is absent this degrades to "is casting".
+-- unverified — see TECHNICAL_DETAILS.md. If absent this degrades to "is casting".
 C.interruptible = function(ctx, cond)
     local unit = ctx.unit or "target"
     if not UnitExists(unit) then return false end
@@ -295,13 +295,18 @@ C.runes = function(ctx, cond)
     return DSL.Compare(count, cond.op, cond.value)
 end
 
---[[ Energy reserve -------------------------------------------------------
+--[[ Resource reserve -----------------------------------------------------
 
     [reserve:Savage Roar/Rip/Rake/Mangle (Cat)] Shred
 
     True when the player can cast the clause's own spell now AND still afford
-    to reapply every listed ability as its aura expires, counting regeneration
-    in the meantime.
+    to reapply every listed ability as its aura expires, counting whatever
+    regeneration is creditable in the meantime.
+
+    The pool is whichever one the clause's own spell spends, so this reads
+    energy for a feral druid and mana for a caster. Only energy accrues over
+    the plan (DSL.POWER_REGEN); for every other pool the walk below credits
+    nothing and the check becomes a plain budget sum.
 
     Each listed spell is paired with the aura of the same name — checked as a
     player buff first, then as a debuff on the unit. That naming assumption
@@ -309,23 +314,33 @@ end
     the ability simply reads as "due now", which errs toward pooling.
 
     Simulation walks the expiries in ascending order, accruing regen and
-    paying each cost as it comes due, capped at maximum energy.
+    paying each cost as it comes due, capped at the pool's maximum.
 --------------------------------------------------------------------------]]
 
 C.reserve = function(ctx, cond)
     if not cond.arg then return true end
 
-    local energy = UnitPower("player", DSL.POWER.energy)
-    local maxEnergy = UnitPowerMax("player", DSL.POWER.energy)
+    -- Reading energy unconditionally made [reserve] a clause that could never
+    -- fire for a mana user: UnitPower returns 0 for a pool you do not have, so
+    -- subtracting a mana cost from it failed at the guard below every time,
+    -- silently taking the rest of the priority list down with it.
+    local pool = DSL.SpellPowerType(ctx.spellName) or DSL.POWER.energy
+    local regen = DSL.POWER_REGEN[pool] or 0
+
+    local power = UnitPower("player", pool)
+    local maxPower = UnitPowerMax("player", pool)
 
     -- Pay for what this clause is about to cast.
-    energy = energy - (DSL.SpellCost(ctx.spellName) or 0)
-    if energy < 0 then return false end
+    power = power - (DSL.SpellCost(ctx.spellName) or 0)
+    if power < 0 then return false end
 
     local plan = {}
     for token in cond.arg:gmatch("[^/]+") do
         local name = DSL.Resolve(DSL.Trim(token))
-        if name then
+        -- Costs only mean anything within one pool. An ability that spends
+        -- something else is dropped rather than charged against this pool,
+        -- which is what a mixed list used to do.
+        if name and (DSL.SpellPowerType(name) or pool) == pool then
             local _, remain = DSL.FindAura("player", name, true, true)
             if not remain then
                 _, remain = DSL.FindAura(ctx.unit or "target", name, false, true)
@@ -338,9 +353,9 @@ C.reserve = function(ctx, cond)
 
     local now = 0
     for _, step in ipairs(plan) do
-        energy = math.min(energy + DSL.ENERGY_REGEN * (step.at - now), maxEnergy)
-        if energy < step.cost then return false end
-        energy = energy - step.cost
+        power = math.min(power + regen * (step.at - now), maxPower)
+        if power < step.cost then return false end
+        power = power - step.cost
         now = step.at
     end
     return true

@@ -88,7 +88,7 @@ prefix matches nothing; `/mdsl debug` reports it.
 
 `interruptible` depends on the `notInterruptible` return from
 `UnitCastingInfo`, which is believed to exist in 3.3.5a but is unverified. If it
-is absent this degrades to "is casting". See `VERIFY.md`.
+is absent this degrades to "is casting". See `TECHNICAL_DETAILS.md`.
 
 ## Situational
 

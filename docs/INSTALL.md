@@ -32,7 +32,8 @@ stubbed APIs. If this fails, nothing downstream is worth attempting.
 ## 1. Patch the client binary
 
 **Required.** Without it the client dies on the loading screen with *"Your game
-interface files are corrupt"* — see `VERIFY.md` R4.
+interface files are corrupt"* — see `TECHNICAL_DETAILS.md`, "The client
+signature-checks FrameXML".
 
 Confirm your build first; the patcher is enUS build 12340 only:
 
@@ -222,4 +223,5 @@ from a tainted execution path
 
 `SecureCmdList` is a file-local in `ChatFrame.lua` precisely so addons cannot
 reach it — which is why registering there works, and why the only way in is to
-edit that file. See `VERIFY.md` R1.
+edit that file. See `TECHNICAL_DETAILS.md`, "Why `/mcast` registers through
+`SecureCmdList`".

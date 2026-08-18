@@ -116,7 +116,7 @@ docs/INSTALL.md              full install, including the binary patch
 docs/syntax.md               the language
 docs/conditions.md           every condition
 docs/examples.md             the feral rotation and simpler patterns
-docs/VERIFY.md               every assumption checked against the client
+docs/TECHNICAL_DETAILS.md    how it works, and why each design choice was made
 ```
 
 ## Status
@@ -128,14 +128,14 @@ The decision logic is tested independently — `lua5.1 tools/test.lua` runs 25
 cases covering the feral rotation and the core semantics against stubbed APIs,
 with no client involved.
 
-Getting here refuted six assumptions, four of them fatal, every one found by
-testing rather than reasoning: the cast hook target did not exist,
-`GetMacroSpell` is never called by FrameXML, `CastSpellByName` takes a unit
-token, the client signature-checks interface files and refuses to run, the
-"safely additive" command table was the tainted one, and the development addon
-silently shadowed the engine while every observable said "working".
-`docs/VERIFY.md` records each one with evidence, file and line — it is the most
-useful document here if you plan to change anything.
+A few of the design decisions here are not the obvious ones: casting goes
+through a new `/mcast` command rather than a `/cast` override, action-button
+icons are driven by post-hooking the action-slot API rather than
+`GetMacroSpell`, and the client's FrameXML signature check means a binary
+patch is required before any of the Lua changes can load at all.
+`docs/TECHNICAL_DETAILS.md` records the reasoning behind each of these, with
+file and line references — it is the most useful document here if you plan to
+change anything.
 
 ## Getting started
 

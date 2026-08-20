@@ -330,8 +330,10 @@ C.reserve = function(ctx, cond)
     local power = UnitPower("player", pool)
     local maxPower = UnitPowerMax("player", pool)
 
-    -- Pay for what this clause is about to cast.
-    power = power - (DSL.SpellCost(ctx.spellName) or 0)
+    -- Pay for what this clause is about to cast, at the price a proc leaves it
+    -- at. The listed abilities below keep their full cost: the proc is spent on
+    -- this cast and will not still be up when they come due.
+    power = power - (DSL.EffectiveSpellCost(ctx.spellName) or 0)
     if power < 0 then return false end
 
     local plan = {}

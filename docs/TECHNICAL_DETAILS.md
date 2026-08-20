@@ -335,9 +335,29 @@ analysis alone whether its second return reports insufficient *energy* or
 only mana.
 
 Energy pooling doesn't depend on it either way: `DSL.CanAfford` compares
-`DSL.SpellCost` against `UnitPower`, both independently confirmed above.
-`IsUsableSpell`'s *first* return is still consulted for form/target state,
-where being wrong only costs a skipped clause rather than a wrong cast.
+`DSL.EffectiveSpellCost` against `UnitPower`, both independently confirmed
+above. `IsUsableSpell`'s *first* return is still consulted for form/target
+state, where being wrong only costs a skipped clause rather than a wrong cast.
+
+### Cost-nullifying procs
+
+`GetSpellInfo` reports list price, not what a proc will let you pay, so cost
+has to be adjusted by hand. `DSL.COST_PROCS` in `MacroDSL_Core.lua` maps class
+to the auras that discount a cast, and `DSL.CostMultiplier` applies whichever
+is up.
+
+The table is keyed by **class**, not by aura name, because the name is not
+enough to identify the proc: druids, mages and shamans all get a buff called
+`Clearcasting`, and in WotLK the shaman one (Elemental Focus) is 40% off two
+casts rather than a free one. Each entry also names the **power types** it
+covers, because Omen of Clarity pays for offensive abilities only — applying
+it to a druid's mana would let a bear-weaving macro believe it could afford a
+shapeshift it cannot.
+
+Procs that free a single named spell rather than the next cast of anything
+(Surge of Light, Rime) are deliberately not modelled. They need a spell filter
+as well as an aura, and a wrong guess produces a button that claims to be ready
+and then does nothing.
 
 ### Taint behavior of injected FrameXML — resolved
 

@@ -81,7 +81,7 @@ live Blizzard service.
 | [docs/INSTALL.md](docs/INSTALL.md) | installing it, step by step |
 | [docs/syntax.md](docs/syntax.md) | the language |
 | [docs/conditions.md](docs/conditions.md) | every condition |
-| [docs/examples.md](docs/examples.md) | the feral rotation and simpler patterns |
+| [docs/examples.md](docs/examples.md) | the feral rotations — single target, AoE, bear weaving — and simpler patterns |
 | [docs/TECHNICAL_DETAILS.md](docs/TECHNICAL_DETAILS.md) | how it works inside, and why each choice was made |
 
 ## Status
@@ -90,7 +90,7 @@ live Blizzard service.
 resolution, and action-button icon and cooldown tracking are all confirmed in
 game.
 
-The decision logic is tested on its own — `lua5.1 tools/test.lua` runs 34 cases
+The decision logic is tested on its own — `lua5.1 tools/test.lua` runs 42 cases
 covering the feral rotation and the core semantics with no client involved.
 
 ## For developers

@@ -214,6 +214,76 @@ function DSL.SpellPowerType(name)
     return (select(6, GetSpellInfo(name)))
 end
 
+--[[ Cost-nullifying procs ------------------------------------------------
+
+    GetSpellInfo reports a spell's list price. It does not know that a proc is
+    about to pay for the cast, so a feral holding an Omen of Clarity proc below
+    42 energy used to read as "cannot afford Shred", pool, and sit there until
+    the proc fell off — the one case where pooling is strictly wrong, because
+    the cast was free the whole time.
+
+    Keyed by class, because the aura name alone is not enough to tell you what
+    the proc does. All three below are called "Clearcasting", but in WotLK the
+    shaman version (Elemental Focus) is a 40% discount over two charges rather
+    than a free cast, so treating the name as "free" would overdraw a shaman.
+
+    `pools` narrows the discount to the resources the proc actually covers.
+    Omen of Clarity pays for offensive abilities — energy and rage — and
+    notably not the mana for a shapeshift, so a bear-weaving macro cannot talk
+    itself into a shift it cannot pay for. A druid's Wrath is left out for the
+    same reason, which under-credits a Moonkin by one cast; that errs toward
+    pooling, which is the direction this code already errs everywhere else.
+
+    Deliberately not covered: procs that free up one named spell rather than
+    the next cast of anything (Surge of Light, Rime). Those need a spell filter
+    as well as an aura, and guessing at which spells qualify is how you get a
+    button that lies about being ready.
+--------------------------------------------------------------------------]]
+
+DSL.COST_PROCS = {
+    DRUID = {{
+        aura = "Clearcasting", multiplier = 0,
+        pools = { [DSL.POWER.energy] = true, [DSL.POWER.rage] = true },
+    }},
+    MAGE = {{
+        aura = "Clearcasting", multiplier = 0,
+        pools = { [DSL.POWER.mana] = true },
+    }},
+    SHAMAN = {{
+        aura = "Clearcasting", multiplier = 0.6,
+        pools = { [DSL.POWER.mana] = true },
+    }},
+}
+
+-- Read each time rather than cached at load: UnitClass is not reliable at
+-- file-load time, and caching it would save nothing next to the aura scan
+-- below, which walks up to 40 slots on every call.
+local function PlayerClass()
+    if not UnitClass then return nil end
+    return (select(2, UnitClass("player")))
+end
+
+-- What fraction of its listed cost a spell drawing on `powerType` will
+-- actually charge, given the procs currently up. 1 when nothing applies.
+function DSL.CostMultiplier(powerType)
+    local entries = DSL.COST_PROCS[PlayerClass()]
+    if not entries then return 1 end
+    for _, proc in ipairs(entries) do
+        if proc.pools[powerType or DSL.POWER.mana]
+           and DSL.FindAura("player", proc.aura, true, false) then
+            return proc.multiplier
+        end
+    end
+    return 1
+end
+
+-- A spell's cost as you will actually pay it right now.
+function DSL.EffectiveSpellCost(name)
+    local cost = DSL.SpellCost(name)
+    if not cost or cost <= 0 then return cost end
+    return cost * DSL.CostMultiplier(DSL.SpellPowerType(name))
+end
+
 --[[ Affordability --------------------------------------------------------
 
     Deliberately NOT IsUsableSpell's second return. That function is present in
@@ -226,7 +296,7 @@ end
 --------------------------------------------------------------------------]]
 
 function DSL.CanAfford(name)
-    local cost = DSL.SpellCost(name)
+    local cost = DSL.EffectiveSpellCost(name)
     if not cost or cost <= 0 then return true end
     local powerType = DSL.SpellPowerType(name)
     local have

@@ -187,15 +187,18 @@ Bear Form for the Furor rage". That would need a shift out to caster form and
 back, which is two more clauses and leaves you briefly in cloth. Enrage is the
 better answer to the same problem.
 
-### Known limitation: Clearcasting and pooling
+### Clearcasting and pooling
 
-`[buff:Clearcast]Shred` can still pool. Affordability is read from
-`GetSpellInfo`, which does not know the proc has made the cast free, so below
-42 energy the clause matches, fails the cost check and pools — wasting the
-proc. It is the one place in the feral macros where the button does nothing
-when it should cast. Adding `[nopool]` does not help: the clause would be
-skipped rather than cast. This needs a fix in `DSL.CanAfford`, not in the
-macro.
+`[buff:Clearcast]Shred` fires no matter how little energy you have. That is
+worth stating because it did not always: `GetSpellInfo` reports a spell's list
+price, so the clause used to match, fail the cost check at anything under 42
+energy, and pool — wasting the proc in the one situation where pooling is
+strictly wrong. Affordability now accounts for the procs that are up, so a free
+cast reads as free.
+
+The discount is scoped to what Omen of Clarity actually pays for, which is
+offensive abilities. Your shapeshift mana is not covered, so the entry clause
+in the weave macros cannot talk itself into a shift it cannot afford.
 
 ---
 

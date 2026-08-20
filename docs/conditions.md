@@ -133,7 +133,10 @@ feral abilities and most DoTs. Where it does not, the ability reads as "due
 now", which errs toward pooling — conservative, not wrong.
 
 Costs come from `GetSpellInfo`, so talents and glyphs are accounted for
-automatically.
+automatically. A cost-nullifying proc that is up right now — Clearcasting and
+its kin — is credited against **this clause's own cast**, but not against the
+listed abilities: the proc is spent here and will not still be up when they
+come due.
 
 ### Which pool it reads
 

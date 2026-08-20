@@ -259,6 +259,68 @@ state.cooldowns["Berserk"] = 60
 buff("Savage Roar"); buff("Clearcasting")
 check("Clearcasting proc -> Shred", FERAL, "Shred")
 
+-- The proc pays for the cast, so the cost check has to know about it. Shred
+-- lists at 60 energy here; on 10 energy this used to pool and waste the proc.
+reset()
+state.energy = 10
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle (Cat)")
+buff("Clearcasting")
+check("Clearcasting makes an unaffordable Shred castable", FERAL, "Shred")
+
+-- ... and without the proc the same energy still pools, so the fix did not
+-- simply switch pooling off. Rake is down here so a clause actually matches
+-- and cannot be paid for, which is the state that pools; the reserve filler
+-- above it fails its condition instead and would merely fall through.
+reset()
+state.energy = 10
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar"); debuff("Rip"); debuff("Mangle (Cat)")
+check("no proc, same energy -> still pools", FERAL, nil, "pool")
+
+-- The proc covers that Rake too, which is the same fix seen from the other
+-- side: a matching clause that used to stall now fires.
+reset()
+state.energy = 10
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar"); debuff("Rip"); debuff("Mangle (Cat)")
+buff("Clearcasting")
+check("Clearcasting pays for a matching Rake", "[nodebuff]Rake", "Rake")
+
+-- Omen of Clarity pays for offensive abilities, not for a shapeshift's mana.
+-- A bear weave must not talk itself into a shift it cannot afford.
+reset()
+state.mana = 50
+buff("Clearcasting")
+check("Clearcasting does not pay a druid's mana costs",
+    "Wrath", nil, "pool")
+
+-- Same aura name, different proc: WotLK's Elemental Focus is 40% off, not
+-- free, so a shaman on 200 mana still cannot pay for a 300 mana Wrath but a
+-- mage on the same mana can.
+reset()
+buff("Clearcasting")
+local realUnitClass = UnitClass
+for class, want in pairs({ SHAMAN = 0.6, MAGE = 0, DRUID = 1, WARRIOR = 1 }) do
+    UnitClass = function() return class, class end
+    local got = DSL.CostMultiplier(DSL.POWER.mana)
+    if got == want then
+        passed = passed + 1
+        print("  ok   " .. class .. " Clearcasting mana multiplier " .. got)
+    else
+        failed = failed + 1
+        print("  FAIL " .. class .. " mana multiplier " .. tostring(got) ..
+              ", want " .. want)
+    end
+end
+UnitClass = realUnitClass
+
 reset()
 state.energy = 80
 state.cp = 5

@@ -120,17 +120,28 @@ work on every locale without configuration.
 An ambiguous prefix is an error, not a guess. `Mangle` matches both Mangle (Cat)
 and Mangle (Bear), so it is rejected — write `48566`.
 
+The trap is that ambiguity is not always obvious from the abilities you
+actually cast. `Savage` looks unique until you remember Savage Defense, the
+passive every druid learns at level 40; it sits in the spellbook exactly like
+anything else, so `Savage` matches two spells and resolves to neither. A clause
+whose spell does not resolve is skipped in silence, so the symptom is not an
+error message but an ability that simply never comes up in the rotation.
+
 Check anything you are unsure of before you need it:
 
 ```
 /mdsl check Mangle      -> ambiguous (matches 2 spells)
+/mdsl check Savage      -> ambiguous (matches 2 spells)
 /mdsl check 48566       -> Mangle (Cat)
 /mdsl check Tiger       -> Tiger's Fury
 ```
 
+`/mdsl explain` names the same problem for a macro you already wrote, which is
+the faster way to find it once a button is misbehaving.
+
 The tradeoff against short aliases is length: a spell ID is five characters
-where `MC` was two. On the feral rotation that is 31 characters across nine
-references — 172 instead of 141, still comfortably inside 255. Use prefixes
+where `MC` was two. On the feral rotation that is 35 characters across thirteen
+references — 171 instead of 136, still comfortably inside 255. Use prefixes
 where they are unambiguous and IDs only where they are not.
 
 ## Unit selectors

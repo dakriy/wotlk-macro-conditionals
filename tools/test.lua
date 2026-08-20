@@ -35,8 +35,12 @@ local COST = {
     ["Moonfire"] = 500, ["Insect Swarm"] = 400, ["Wrath"] = 300,
 }
 
+-- "Savage Defense" is here because every druid learns it as a passive at level
+-- 40, which is exactly why "Savage" is NOT a usable prefix for Savage Roar. It
+-- was missing from this list once, and the feral example macro shipped for a
+-- while with a Savage Roar clause that silently never fired.
 local SPELLBOOK = {
-    "Tiger's Fury", "Berserk", "Savage Roar", "Rip", "Rake",
+    "Tiger's Fury", "Berserk", "Savage Roar", "Savage Defense", "Rip", "Rake",
     "Mangle (Cat)", "Mangle (Bear)", "Shred", "Ferocious Bite",
     "Moonfire", "Insect Swarm", "Wrath",
 }
@@ -47,7 +51,13 @@ GetTime = function() return now end
 
 BOOKTYPE_SPELL = "spell"
 GetSpellName = function(i) return SPELLBOOK[i] end
-local BY_ID = { [48566] = "Mangle (Cat)", [48572] = "Shred", [5217] = "Tiger's Fury" }
+local BY_ID = {
+    [48566] = "Mangle (Cat)", [48572] = "Shred", [5217] = "Tiger's Fury",
+    [52610] = "Savage Roar", [50334] = "Berserk",
+    [48564] = "Mangle (Bear)", [48568] = "Lacerate", [48480] = "Maul",
+    [48562] = "Swipe (Bear)", [62078] = "Swipe (Cat)",
+    [768] = "Cat Form", [9634] = "Dire Bear Form", [5229] = "Enrage",
+}
 
 -- name, rank, icon, cost, isFunnel, powerType, castTime, minRange, maxRange
 local MANA, ENERGY = 0, 3
@@ -204,20 +214,22 @@ end
 
 --[[ The feral cat priority list ----------------------------------------- ]]
 
--- Written with unique prefixes and one spell ID. No aliases involved:
--- "Tiger" and "Savage" are unique in the spellbook, "Mangle" is not, so
--- Mangle (Cat) is referenced by ID.
-local MANGLE_CAT = 48566
+-- Written with unique prefixes and two spell IDs. No aliases involved:
+-- "Tiger" is unique in the spellbook. "Mangle" is not (Cat and Bear), and
+-- neither is "Savage" (Savage Roar and the Savage Defense passive), so both
+-- are referenced by ID.
+local MANGLE_CAT  = 48566
+local SAVAGE_ROAR = 52610
 
 local FERAL =
     "[energy<40]Tiger;" ..
     "[cd:Tiger>15]Berserk;" ..
-    "[cp>0,nobuff]Savage;" ..
+    "[cp>0,nobuff]" .. SAVAGE_ROAR .. ";" ..
     "[buff:Clearcast]Shred;" ..
     "[cp=5,nodebuff]Rip;" ..
     "[nodebuff]Rake;" ..
     "[nodebuff]" .. MANGLE_CAT .. ";" ..
-    "[reserve:Savage/Rip/Rake/" .. MANGLE_CAT .. "]Shred"
+    "[reserve:" .. SAVAGE_ROAR .. "/Rip/Rake/" .. MANGLE_CAT .. "]Shred"
 
 print("\nferal priority list (" .. #("/cast " .. FERAL) .. " chars with /cast)")
 
@@ -320,13 +332,17 @@ reset()
 state.energy = 50
 check("bare fallback clause always matches", "[cp>4]Rip;Rake", "Rake")
 
+-- Note the asymmetry, which is the point: "Savage" is an ambiguous *spell*
+-- prefix (Savage Roar / Savage Defense) so the cast target must be an ID, but
+-- it is a fine *aura* prefix, because aura names are matched against the auras
+-- actually present and only Savage Roar is up.
 reset()
 buff("Savage Roar", 2)
-check("aura seconds comparison", "[buff:Savage<3s]Savage;Shred", "Savage Roar")
+check("aura seconds comparison", "[buff:Savage<3s]52610;Shred", "Savage Roar")
 
 reset()
 buff("Savage Roar", 20)
-check("aura seconds comparison, not yet", "[buff:Savage<3s]Savage;Shred", "Shred")
+check("aura seconds comparison, not yet", "[buff:Savage<3s]52610;Shred", "Shred")
 
 reset()
 state.energy = 100
@@ -390,13 +406,27 @@ check("the energy half of a mixed list is still paid for",
 
 reset()
 print("\nresolution")
-local name, reason = DSL.ResolveVerbose("Mangle")
-if name then
-    failed = failed + 1
-    print("  FAIL ambiguous prefix should not resolve, got " .. tostring(name))
-else
-    passed = passed + 1
-    print("  ok   ambiguous prefix rejected: " .. tostring(reason))
+for _, prefix in ipairs({ "Mangle", "Savage" }) do
+    local name, reason = DSL.ResolveVerbose(prefix)
+    if name then
+        failed = failed + 1
+        print("  FAIL '" .. prefix .. "' should not resolve, got " .. tostring(name))
+    else
+        passed = passed + 1
+        print("  ok   ambiguous prefix rejected: " .. tostring(reason))
+    end
+end
+
+-- The IDs the feral examples lean on, so a typo in a doc macro is caught here.
+for id, want in pairs({ [52610] = "Savage Roar", [48566] = "Mangle (Cat)" }) do
+    local got = DSL.Resolve(tostring(id))
+    if got == want then
+        passed = passed + 1
+        print("  ok   " .. id .. " -> " .. want)
+    else
+        failed = failed + 1
+        print("  FAIL " .. id .. " -> " .. tostring(got) .. ", want " .. want)
+    end
 end
 
 local exact = DSL.ResolveVerbose("Shred")

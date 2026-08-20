@@ -8,11 +8,14 @@ Installs into the game as **MacroDSL** — `/mcast` to use it, `/mdsl` to check
 on it.
 
 ```
-/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage;[buff:Clearcast]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]48566;[reserve:Savage/Rip/Rake/48566]Shred
+/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]52610;[buff:Clearcast]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]48566;[reserve:52610/Rip/Rake/48566]Shred
 ```
 
-That is the complete WotLK feral cat rotation — energy pooling and all — in 173
+That is the complete WotLK feral cat rotation — energy pooling and all — in 171
 characters, inside the stock 255-character limit, in a normal macro slot.
+
+Bear weaving and the AoE rotations are in
+**[docs/examples.md](docs/examples.md)**.
 
 ## What it does
 
@@ -87,7 +90,7 @@ live Blizzard service.
 resolution, and action-button icon and cooldown tracking are all confirmed in
 game.
 
-The decision logic is tested on its own — `lua5.1 tools/test.lua` runs 31 cases
+The decision logic is tested on its own — `lua5.1 tools/test.lua` runs 34 cases
 covering the feral rotation and the core semantics with no client involved.
 
 ## For developers

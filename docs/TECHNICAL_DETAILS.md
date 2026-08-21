@@ -313,6 +313,7 @@ and treat `reserve` on mana as the narrower tool.
 | Behavior | Result |
 |---|---|
 | `UnitPower("player", 6)` reports runic power on a **0–100** scale, not scaled by 10 | read 0 when empty and 85 when high, so plain thresholds like `runicpower>=40` are correct as written |
+| `UnitPower("player", 3)` stays live **in Dire Bear Form** | reads real energy and keeps climbing at the usual rate while shifted, and rage reads at the same time. `DSL.CanAfford("Shred")` flips false→true as it crosses the cost. This is the single assumption bear weaving rests on — see below |
 | Spellbook walk via `GetSpellName(i, BOOKTYPE_SPELL)` populates | `Icy` resolved to Icy Touch against a live DK spellbook |
 | Prefix ambiguity detection fires | yes |
 | Condition evaluation and trace output | matches live values |
@@ -320,6 +321,29 @@ and treat `reserve` on mana as the narrower tool.
 | `SecureCmdList` dispatch reaches typed chat **and** action-bar macros | yes |
 | Action button icon + cooldown tracking via `ActionButton_Update` post-hook | button previews the next ability |
 | Interface signature bypass (12-byte binary patch) | client starts, `FrameXML.log` clean |
+
+### Energy in bear form
+
+Worth isolating because every bear-weaving macro in `examples.md` is built on
+it, and because it is not obvious: a druid in Dire Bear Form displays rage, and
+a client that zeroed the pool it is not currently showing would have been a
+reasonable implementation. It does not. Energy keeps ticking at its usual rate
+while you are shifted, `UnitPower("player", 3)` reports it, and `UnitPower` for
+rage answers in the same breath.
+
+That is what makes the weave free: the energy you would have spent standing in
+cat accrues anyway, so the bear globals cost nothing but the two shifts.
+
+Checked in combat at low energy with a throwaway `/run` macro rather than by
+reading the rotation's behaviour, so the reading is the client's, not this
+engine's interpretation of it:
+
+```
+/run local e,r=UnitPower("player",3),UnitPower("player",1) DEFAULT_CHAT_FRAME:AddMessage("f="..(GetShapeshiftForm() or 0).." e="..e.." r="..r.." afford="..tostring(MacroDSL and MacroDSL.CanAfford("Shred")))
+```
+
+`GetShapeshiftForm()` returns 3 in Cat Form and 1 in Dire Bear Form, confirmed
+at the same time.
 
 Also surfaced along the way: the ambiguity message under-reported the match
 count, because the scan stopped at the second hit. It now collects and names

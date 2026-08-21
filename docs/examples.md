@@ -103,6 +103,11 @@ starved, Dire Bear Form has rage-funded abilities to spend the time on, and
 **energy keeps regenerating while you are in bear**, so the weave costs no cat
 casts at all as long as you shift back before capping.
 
+That last part is the whole premise, and it is confirmed on this client rather
+than assumed — energy ticks up at its usual rate while shifted, and the
+`energy` condition reads it correctly there. See *Energy in bear form* in
+[TECHNICAL_DETAILS.md](TECHNICAL_DETAILS.md) for the check.
+
 > Wowhead and Icy Veins both now describe bear weaving as obsolete. That is
 > because of an **April 2023 hotfix to WotLK Classic** that made Omen of
 > Clarity proc from Faerie Fire (Feral). AzerothCore is original 3.3.5a and

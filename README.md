@@ -93,6 +93,11 @@ live Blizzard service.
 resolution, and action-button icon and cooldown tracking are all confirmed in
 game.
 
+The one client behaviour the bear-weaving examples depend on — that energy
+keeps regenerating, and stays readable, while you are in Dire Bear Form — is
+confirmed too. See *Energy in bear form* in
+[docs/TECHNICAL_DETAILS.md](docs/TECHNICAL_DETAILS.md).
+
 The decision logic is tested on its own — `lua5.1 tools/test.lua` runs 51 cases
 covering the feral rotation and the core semantics with no client involved.
 

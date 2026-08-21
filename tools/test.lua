@@ -19,6 +19,7 @@ local now = 1000
 local state = {
     energy = 100, maxEnergy = 100,
     mana = 10000, maxMana = 10000,
+    rage = 0, maxRage = 100,
     cp = 0,
     health = { player = 100, target = 100 },
     maxHealth = { player = 100, target = 100 },
@@ -30,6 +31,12 @@ local state = {
 local COST = {
     ["Tiger's Fury"] = 0, ["Berserk"] = 0, ["Savage Roar"] = 25,
     ["Rip"] = 30, ["Rake"] = 40, ["Mangle (Cat)"] = 45, ["Shred"] = 60,
+    -- Bear weaving. Enrage is free and is what fixes a rage-starved weave.
+    -- Maul is cheaper than Lacerate here because a feral DPS build takes
+    -- Ferocity, which is what makes it reachable as the last filler.
+    ["Mangle (Bear)"] = 20, ["Lacerate"] = 13, ["Maul"] = 10,
+    ["Swipe (Bear)"] = 20, ["Enrage"] = 0,
+    ["Cat Form"] = 122, ["Dire Bear Form"] = 122,
     -- Mana spells, for the non-energy [reserve] path. Moonfire doubles as the
     -- mixed-pool case: a druid can list it alongside energy abilities.
     ["Moonfire"] = 500, ["Insect Swarm"] = 400, ["Wrath"] = 300,
@@ -42,6 +49,8 @@ local COST = {
 local SPELLBOOK = {
     "Tiger's Fury", "Berserk", "Savage Roar", "Savage Defense", "Rip", "Rake",
     "Mangle (Cat)", "Mangle (Bear)", "Shred", "Ferocious Bite",
+    "Lacerate", "Maul", "Swipe (Bear)", "Swipe (Cat)", "Enrage",
+    "Cat Form", "Dire Bear Form",
     "Moonfire", "Insect Swarm", "Wrath",
 }
 
@@ -60,9 +69,16 @@ local BY_ID = {
 }
 
 -- name, rank, icon, cost, isFunnel, powerType, castTime, minRange, maxRange
-local MANA, ENERGY = 0, 3
+local MANA, RAGE, ENERGY = 0, 1, 3
 local POWER_TYPE = setmetatable(
-    { ["Moonfire"] = MANA, ["Insect Swarm"] = MANA, ["Wrath"] = MANA },
+    {
+        ["Moonfire"] = MANA, ["Insect Swarm"] = MANA, ["Wrath"] = MANA,
+        -- Shapeshifting costs mana, which is what keeps Omen of Clarity from
+        -- paying for a weave's entry and exit.
+        ["Cat Form"] = MANA, ["Dire Bear Form"] = MANA,
+        ["Mangle (Bear)"] = RAGE, ["Lacerate"] = RAGE, ["Maul"] = RAGE,
+        ["Swipe (Bear)"] = RAGE, ["Enrage"] = RAGE,
+    },
     { __index = function() return ENERGY end })
 GetSpellInfo = function(name)
     if type(name) == "number" then
@@ -86,11 +102,13 @@ UnitHealthMax = function(u) return state.maxHealth[u] or 1 end
 UnitPower = function(_, t)
     if t == ENERGY or t == nil then return state.energy end
     if t == MANA then return state.mana end
+    if t == RAGE then return state.rage end
     return 0
 end
 UnitPowerMax = function(_, t)
     if t == ENERGY or t == nil then return state.maxEnergy end
     if t == MANA then return state.maxMana end
+    if t == RAGE then return state.maxRage end
     return 1
 end
 GetComboPoints = function() return state.cp end
@@ -465,6 +483,78 @@ reset()
 state.energy = 30   -- and the energy side of a mixed list still counts
 check("the energy half of a mixed list is still paid for",
     "[reserve:Moonfire/Rake]Shred", nil, "none")
+
+--[[ The bear page of a weaving rotation --------------------------------- ]]
+
+-- No form conditions in here at all: the Cat and Bear action bar pages are
+-- swapped by the game, so this list only ever runs in Dire Bear Form and the
+-- engine's own "unusable in this form" skip covers the rest.
+local BEAR =
+    "[energy>70][debuff:Rip<3s][buff:Clear]768;" ..
+    "[nopool]5229;" ..
+    "[nopool]48564;" ..
+    "[nopool]48568;" ..
+    "[nopool]48480;" ..
+    "768"
+
+print("\nbear weave page (" .. #("/mc " .. BEAR) .. " chars with /mc)")
+
+reset()
+state.energy = 30; state.rage = 60
+state.cooldowns["Enrage"] = 60
+debuff("Rip", 20)
+check("rage to spend -> Mangle (Bear)", BEAR, "Mangle (Bear)")
+
+reset()
+state.energy = 30; state.rage = 60
+state.cooldowns["Enrage"] = 60
+state.cooldowns["Mangle (Bear)"] = 4
+debuff("Rip", 20)
+check("Mangle on cooldown -> Lacerate", BEAR, "Lacerate")
+
+-- The reason every rage clause carries [nopool]. At 10 rage Mangle (Bear)
+-- matches and cannot be paid for; pooling there would strand you in bear
+-- pressing a button that does nothing, so it must fall through instead.
+reset()
+state.energy = 30; state.rage = 10
+state.cooldowns["Enrage"] = 60
+debuff("Rip", 20)
+check("rage starved -> falls through to Maul, never pools", BEAR, "Maul")
+
+reset()
+state.energy = 30; state.rage = 5
+state.cooldowns["Enrage"] = 60
+debuff("Rip", 20)
+check("under every rage cost -> shift back to cat", BEAR, "Cat Form")
+
+-- Enrage outranks Mangle: it is free, and its 20 rage is what pays for the
+-- Mangle on the following press.
+reset()
+state.energy = 30; state.rage = 10
+debuff("Rip", 20)
+check("Enrage available -> Enrage", BEAR, "Enrage")
+
+reset()
+state.energy = 80; state.rage = 60
+debuff("Rip", 20)
+check("energy nearly capped -> shift back to cat", BEAR, "Cat Form")
+
+reset()
+state.energy = 30; state.rage = 60
+debuff("Rip", 2)
+check("Rip about to drop -> shift back to cat", BEAR, "Cat Form")
+
+reset()
+state.energy = 30; state.rage = 60
+debuff("Rip", 20); buff("Clearcasting")
+check("Clearcasting -> shift back and spend it in cat", BEAR, "Cat Form")
+
+-- Omen of Clarity does not pay for a shapeshift, so a weave cannot exit into
+-- a Cat Form it has no mana for.
+reset()
+state.energy = 80; state.rage = 0; state.mana = 50
+debuff("Rip", 20)
+check("no mana for the shift -> pools rather than lying", BEAR, nil, "pool")
 
 reset()
 print("\nresolution")

@@ -106,86 +106,159 @@ casts at all as long as you shift back before capping.
 > carries no such hotfix, so on a private server the technique is fully live
 > and is worth roughly 4% DPS.
 
+### Put it on two bars, not one
+
+The obvious way to write this is one macro holding both branches, each clause
+guarded by `form:`. Do not. It does not fit — the full weave plus a full cat
+rotation is 357 characters — and it does not need to.
+
+**Druid forms swap the action bar.** Cat Form and Dire Bear Form each replace
+the main bar with their own page, so a macro in slot *N* of the Cat page and a
+macro in slot *N* of the Bear page are **the same key**. Two macros, one
+button, and 255 characters each instead of 255 shared.
+
+The shapeshift itself is still cast by the macro — the cat list ends by casting
+Dire Bear Form, the bear list starts by casting Cat Form. The bar swap does
+none of the work; it only routes your *next* press to the right list once the
+form has already changed:
+
+```
+press in cat  ->  cat list  ->  casts Dire Bear Form  ->  bar swaps
+press again   ->  bear list ->  ... -> casts Cat Form  ->  bar swaps back
+```
+
+Each shift costs one press and one global cooldown, which is true of any way
+you write this.
+
+The one requirement is that the swap actually happens. It is stock 3.3.5a
+behaviour, but a bar addon (Bartender, Dominos) can be configured to suppress
+it, and then one page's list runs in the wrong form.
+
 ### Single target
+
+**Cat page** — 214 characters:
+
+```
+/mc [energy<40]Tiger;[cd:Tiger>15]50334;[cp>0,nobuff]52610;[buff:Clear]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff:Mangle]48566;[reserve:52610/Rip/Rake/48566]Shred;[energy<40,debuff:Rip>4s,nobuff:Berserk]9634
+```
+
+**Bear page** — 104 characters:
+
+```
+/mc [energy>70][debuff:Rip<3s][buff:Clear]768;[nopool]5229;[nopool]48564;[nopool]48568;[nopool]48480;768
+```
 
 | Priority | Written as |
 |---|---|
-| In bear, energy > 70 → back to Cat Form | `[form:1,energy>70]768` |
-| In bear → Mangle (Bear) | `[nopool]48564` |
-| In bear → Lacerate | `[nopool]48568` |
-| In bear, nothing left to spend → Cat Form | `[form:1]768` |
-| *(the cat priority list, unchanged)* | |
-| Energy < 40, Rip has room, no Berserk → Dire Bear Form | `[energy<40,debuff:Rip>4s,nobuff:Berserk]9634` |
+| **Cat page** | |
+| Energy < 40 and Tiger's Fury ready → Tiger's Fury | `[energy<40]Tiger` |
+| Berserk ready, TF on cooldown ≥ 15s → Berserk | `[cd:Tiger>15]50334` |
+| ≥1 combo point, Savage Roar expired → Savage Roar | `[cp>0,nobuff]52610` |
+| Clearcasting proc → Shred | `[buff:Clear]Shred` |
+| 5 combo points, Rip expired → Rip | `[cp=5,nodebuff]Rip` |
+| Rake expired → Rake | `[nodebuff]Rake` |
+| Mangle debuff gone → Mangle (Cat) | `[nodebuff:Mangle]48566` |
+| Energy to spare → Shred | `[reserve:52610/Rip/Rake/48566]Shred` |
+| Energy < 40, Rip has room, no Berserk → weave | `[energy<40,debuff:Rip>4s,nobuff:Berserk]9634` |
+| **Bear page** | |
+| Energy > 70, or Rip < 3s, or Clearcasting → Cat Form | `[energy>70][debuff:Rip<3s][buff:Clear]768` |
+| → Enrage | `[nopool]5229` |
+| → Mangle (Bear) | `[nopool]48564` |
+| → Lacerate | `[nopool]48568` |
+| → Maul | `[nopool]48480` |
+| Nothing left to spend → Cat Form | `768` |
 
-```
-/mc [form:1,energy>70]768;[nopool]48564;[nopool]48568;[form:1]768;[energy<40]Tiger;[cd:Tiger>15]50334;[cp>0,nobuff]52610;[buff:Clear]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[reserve:52610/Rip/Rake]Shred;[energy<40,debuff:Rip>4s,nobuff:Berserk]9634
-```
+The entry clause is last on the cat page because bear weaving replaces the
+*pool* step at the bottom of that list and nothing else. When `reserve` fails
+you have no cat cast worth making, and that is exactly the moment to shift.
 
-247 characters — eight to spare, and that tightness is the whole story of this
-macro. See *What had to be cut* below.
+The three exit conditions are one clause with three OR'd groups, which is how
+Blizzard's grammar already reads multiple bracket sets.
 
-The entry clause is last because bear weaving replaces the *pool* step at the
-bottom of the cat list, and nothing else. When `reserve` fails you have no cat
-cast worth making, and that is exactly the moment to shift.
+### Why the clauses look like this
 
-### Why the clauses are ordered this way
-
-Two engine behaviours dictate the shape, and getting either backwards breaks
-the macro:
+Two engine behaviours shape them, and both are worth knowing before you edit:
 
 - **A clause skips itself when its spell is unusable in your current form.**
-  So Mangle (Bear) and Lacerate need no `form:` guard — they are inert in cat.
-  Cat Form and Dire Bear Form *do* need guards, because they are castable in
-  the form you are already in and would shift you back out.
-- **Affordability is checked before usability.** A cat clause reached while you
-  are in bear form sees "conditions pass, cannot afford" and *pools*, stopping
-  the macro dead — you would stand in bear pressing a button that does nothing.
-  That is why the bear branch comes first, why its clauses carry `[nopool]`,
-  and why it ends with an unconditional `[form:1]768`. Together those make the
-  branch exhaustive: in bear form the macro can never fall through into the cat
-  clauses.
+  This is why the split needs no `form:` guards at all. It also means a stray
+  cat clause on the bear page is inert rather than harmful.
+- **Affordability is checked before usability**, so an unaffordable clause
+  *pools* — the macro casts nothing and stops rather than trying the next
+  clause. In bear that would strand you: at 10 rage, Mangle (Bear) would match,
+  fail its cost check and halt the list before the exit. Hence `[nopool]` on
+  every rage-funded clause, which makes them fall through, and the bare `768`
+  at the end to guarantee a way out.
 
 ### AoE
 
-Same idea, but the two bear globals go to Swipe (Bear) rather than Mangle and
+Same shape. The bear globals go to Swipe (Bear) rather than Mangle and
 Lacerate, and Maul is worth queuing — with Glyph of Maul it both doubles Maul's
 damage and doubles its chance to proc Omen of Clarity, which sends you back to
-cat sooner:
+cat sooner.
+
+**Cat page** — 130 characters:
 
 ```
-/mc [form:1,energy>70]768;[nopool]48562;[nopool]48480;[form:1]768;[energy<40]Tiger;[cd:Tiger>15]50334;[cp>0,nobuff]52610;[cp=0,nodebuff]Rake;[reserve:52610]62078;[energy<40,nobuff:Berserk]9634
+/mc [energy<40]Tiger;[cd:Tiger>15]50334;[cp>0,nobuff]52610;[cp=0,nodebuff]Rake;[reserve:52610]62078;[energy<40,nobuff:Berserk]9634
 ```
 
-192 characters.
+**Bear page** — 75 characters:
+
+```
+/mc [energy>70][buff:Clear]768;[nopool]5229;[nopool]48562;[nopool]48480;768
+```
 
 Note the Swipe filler is `[reserve:52610]62078` here, not the bare `62078` of
 the non-weaving AoE macro. A bare clause would pool when energy ran low and
-stop the macro before it ever reached the entry clause — the weave would never
-fire. `reserve` fails instead of pooling, so evaluation continues.
+stop the list before it ever reached the entry clause — the weave would never
+fire. `reserve` fails its condition instead of pooling, so evaluation
+continues.
 
-### What had to be cut
+### Lacerate weaving
 
-Wowhead's full bear weave does not fit in 255 characters alongside a complete
-cat rotation. Cut, in the order you should add them back if you free up room:
+The room the split frees up is enough for the advanced variant too. Wowhead
+puts this at a further ~2% on fights longer than about 100 seconds: Lacerate
+ticks are roughly 18% of your bear damage, they bypass armor and can crit with
+Primal Gore, and re-stacking from zero is expensive enough to be worth
+protecting. So this list will spend Clearcasting procs on Lacerate and will
+even risk capping energy rather than let the stack drop.
 
-| Cut | Costs | Why it went |
-|---|---|---|
-| Exit on `debuff:Rip<3s` and on Clearcasting | 40 | The entry guard `debuff:Rip>4s` covers most of it, since a 40→70 energy weave is only about three seconds |
-| `[nopool]5229` — Enrage | 13 | 20 rage instantly and +15% bear damage with King of the Jungle. One minute cooldown, so it improves one weave a minute |
-| `[nopool]48480` — Maul | 14 | The on-swing filler once Mangle is on cooldown |
-| Cat-form Mangle upkeep | 23 | Mangle (Bear) applies the same 30% bleed debuff, so an active weave keeps it up for free. **If you stop weaving, Mangle can drop.** An Arms warrior's Trauma also covers it |
+**Bear page** — 192 characters, replacing the single-target bear macro above:
 
-If you want the cat Mangle clause back, write it as
-`[nodebuff:Mangle]48566` rather than `[nodebuff]48566`. That is an *aura*
-prefix, matched against the debuffs actually on the target, and since Mangle
-(Cat) and Mangle (Bear) never coexist the prefix is unambiguous there — so one
-clause is satisfied by either form's Mangle. This is the opposite of the
-spellbook rule: `Mangle` is a bad spell reference and a good aura reference.
+```
+/mc [debuff:Lacerate<3s,nopool]48568;[energy>70][debuff:Rip<3s]768;[debuff:Lacerate<5,nopool]48568;[debuff:Lacerate<9s,nopool]48568;[buff:Clear]768;[nopool]5229;[nopool]48564;[nopool]48480;768
+```
 
-Also deliberately absent: the guide's "if under 10 rage, powershift inside Dire
-Bear Form for the Furor rage". That would need a shift out to caster form and
-back, which is two more clauses and leaves you briefly in cloth. Enrage is the
-better answer to the same problem.
+The cat page is unchanged.
+
+Note `[debuff:Lacerate<5]` and `[debuff:Lacerate<9s]` are the same condition
+with different value suffixes: a bare number compares **stacks**, an `s`
+suffix compares **remaining seconds**. That is what lets "build to 5 stacks"
+and "refresh before it falls off" sit in one priority list. The emergency
+refresh is above the exit clause and the stack-building rules are below it,
+which is exactly the guide's ordering — a Lacerate about to drop outranks
+going back to cat, but building a stack does not.
+
+### Deliberately absent
+
+The guide's "if under 10 rage, powershift inside Dire Bear Form for the Furor
+rage". That needs a shift out to caster form and back, which leaves you briefly
+in cloth for a global. Enrage is the better answer to the same problem and is
+already in the list.
+
+### On Mangle upkeep
+
+The cat page keeps its own Mangle clause even though the weave applies Mangle
+(Bear) constantly, because the two are not interchangeable the moment you stop
+weaving. It is written `[nodebuff:Mangle]48566`, not `[nodebuff]48566`: that is
+an *aura* prefix, matched against the debuffs actually on the target, and since
+Mangle (Cat) and Mangle (Bear) never coexist the prefix is unambiguous there.
+One clause is therefore satisfied by either form's Mangle, and an active weave
+keeps it up for free.
+
+This is the exact opposite of the spellbook rule — `Mangle` is a bad spell
+reference and a good aura reference. If your raid has an Arms warrior you can
+drop the clause entirely; Trauma is the same debuff.
 
 ### Clearcasting and pooling
 

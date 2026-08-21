@@ -42,8 +42,10 @@ means:
   they normally do.
 - **You name spells by exact name, unique prefix, or spell ID.** `Tiger` finds
   Tiger's Fury. `Mangle` is ambiguous, so it's rejected and you write `48566`
-  instead. There is no guessing at what you meant — a near-miss mid-fight is a
-  wipe, not a typo.
+  instead — as is `Savage`, which matches Savage Roar and the Savage Defense
+  passive, hence `52610` above. There is no guessing at what you meant — a
+  near-miss mid-fight is a wipe, not a typo. `/mdsl check` settles it before
+  you find out the hard way.
 
 ## What it cannot do
 
@@ -90,7 +92,7 @@ live Blizzard service.
 resolution, and action-button icon and cooldown tracking are all confirmed in
 game.
 
-The decision logic is tested on its own — `lua5.1 tools/test.lua` runs 42 cases
+The decision logic is tested on its own — `lua5.1 tools/test.lua` runs 51 cases
 covering the feral rotation and the core semantics with no client involved.
 
 ## For developers

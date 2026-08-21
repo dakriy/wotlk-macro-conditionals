@@ -232,22 +232,20 @@ end
 
 --[[ The feral cat priority list ----------------------------------------- ]]
 
--- Written with unique prefixes and two spell IDs. No aliases involved:
--- "Tiger" is unique in the spellbook. "Mangle" is not (Cat and Bear), and
--- neither is "Savage" (Savage Roar and the Savage Defense passive), so both
--- are referenced by ID.
-local MANGLE_CAT  = 48566
-local SAVAGE_ROAR = 52610
-
+-- Spelled out, because it fits. "Mangle" and "Savage" are both ambiguous as
+-- *prefixes* -- Mangle (Cat) / Mangle (Bear), and Savage Roar / the Savage
+-- Defense passive -- but the full names resolve exactly and are far easier to
+-- read than an ID. "Tiger" stays a prefix; it is unique and is the feature
+-- being demonstrated.
 local FERAL =
     "[energy<40]Tiger;" ..
     "[cd:Tiger>15]Berserk;" ..
-    "[cp>0,nobuff]" .. SAVAGE_ROAR .. ";" ..
-    "[buff:Clearcast]Shred;" ..
+    "[cp>0,nobuff]Savage Roar;" ..
+    "[buff:Clearcasting]Shred;" ..
     "[cp=5,nodebuff]Rip;" ..
     "[nodebuff]Rake;" ..
-    "[nodebuff]" .. MANGLE_CAT .. ";" ..
-    "[reserve:" .. SAVAGE_ROAR .. "/Rip/Rake/" .. MANGLE_CAT .. "]Shred"
+    "[nodebuff]Mangle (Cat);" ..
+    "[reserve:Savage Roar/Rip/Rake/Mangle (Cat)]Shred"
 
 print("\nferal priority list (" .. #("/cast " .. FERAL) .. " chars with /cast)")
 
@@ -490,12 +488,12 @@ check("the energy half of a mixed list is still paid for",
 -- swapped by the game, so this list only ever runs in Dire Bear Form and the
 -- engine's own "unusable in this form" skip covers the rest.
 local BEAR =
-    "[energy>70][debuff:Rip<3s][buff:Clear]768;" ..
-    "[nopool]5229;" ..
-    "[nopool]48564;" ..
-    "[nopool]48568;" ..
-    "[nopool]48480;" ..
-    "768"
+    "[energy>70][debuff:Rip<3s][buff:Clearcasting]Cat Form;" ..
+    "[nopool]Enrage;" ..
+    "[nopool]Mangle (Bear);" ..
+    "[nopool]Lacerate;" ..
+    "[nopool]Maul;" ..
+    "Cat Form"
 
 print("\nbear weave page (" .. #("/mc " .. BEAR) .. " chars with /mc)")
 

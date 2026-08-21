@@ -139,10 +139,17 @@ Check anything you are unsure of before you need it:
 `/mdsl explain` names the same problem for a macro you already wrote, which is
 the faster way to find it once a button is misbehaving.
 
-The tradeoff against short aliases is length: a spell ID is five characters
-where `MC` was two. On the feral rotation that is 35 characters across thirteen
-references — 171 instead of 136, still comfortably inside 255. Use prefixes
-where they are unambiguous and IDs only where they are not.
+Which of the three to reach for is a question of room, not correctness — all
+three resolve to the same spell.
+
+**Write the full name by default.** It is the only form that is unambiguous on
+sight, and on the feral rotation it costs 200 characters of the 255 available,
+which is affordable. Drop to a prefix where one is both unique and obviously
+what you meant (`Tiger`), and to an ID only when you have run out of
+characters. On that rotation a spell ID is five characters against up to
+fourteen for a name, so the swap buys a lot when you need it — but an ID tells
+a reader nothing, and a macro you cannot read is a macro you cannot fix at 3am
+in a raid.
 
 ## Unit selectors
 

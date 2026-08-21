@@ -8,10 +8,10 @@ Installs into the game as **MacroDSL** — `/mcast` to use it, `/mdsl` to check
 on it.
 
 ```
-/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]52610;[buff:Clearcast]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]48566;[reserve:52610/Rip/Rake/48566]Shred
+/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[buff:Clearcasting]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]Mangle (Cat);[reserve:Savage Roar/Rip/Rake/Mangle (Cat)]Shred
 ```
 
-That is the complete WotLK feral cat rotation — energy pooling and all — in 171
+That is the complete WotLK feral cat rotation — energy pooling and all — in 200
 characters, inside the stock 255-character limit, in a normal macro slot.
 
 Bear weaving and the AoE rotations are in
@@ -40,12 +40,13 @@ means:
 - **Anything it doesn't recognise is handed back to Blizzard**, so `mod:`,
   `stance:`, `harm`, `combat`, `equipped:` and friends all behave exactly as
   they normally do.
-- **You name spells by exact name, unique prefix, or spell ID.** `Tiger` finds
-  Tiger's Fury. `Mangle` is ambiguous, so it's rejected and you write `48566`
-  instead — as is `Savage`, which matches Savage Roar and the Savage Defense
-  passive, hence `52610` above. There is no guessing at what you meant — a
-  near-miss mid-fight is a wipe, not a typo. `/mdsl check` settles it before
-  you find out the hard way.
+- **You name spells by exact name, unique prefix, or spell ID.** Write the
+  full name when it fits; reach for a prefix or an ID when you need the
+  characters. `Tiger` finds Tiger's Fury. Prefixes are rejected rather than
+  guessed at when they're ambiguous — `Mangle` matches Cat and Bear, `Savage`
+  matches Savage Roar and the Savage Defense passive — so those are spelled
+  out above. A near-miss mid-fight is a wipe, not a typo. `/mdsl check`
+  settles any of it before you find out the hard way.
 
 ## What it cannot do
 

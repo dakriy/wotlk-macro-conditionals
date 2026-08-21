@@ -8,31 +8,34 @@ The reference case. Every one of these rules is expressible.
 |---|---|
 | Energy < 40 and Tiger's Fury ready → Tiger's Fury | `[energy<40]Tiger` |
 | Berserk ready and TF on cooldown ≥ 15s → Berserk | `[cd:Tiger>15]Berserk` |
-| ≥1 combo point and Savage Roar expired → Savage Roar | `[cp>0,nobuff]52610` |
-| Clearcasting proc → spend it on Shred | `[buff:Clearcast]Shred` |
+| ≥1 combo point and Savage Roar expired → Savage Roar | `[cp>0,nobuff]Savage Roar` |
+| Clearcasting proc → spend it on Shred | `[buff:Clearcasting]Shred` |
 | 5 combo points and Rip expired → Rip | `[cp=5,nodebuff]Rip` |
 | Rake expired → Rake | `[nodebuff]Rake` |
-| Mangle (Cat) expired → Mangle (Cat) | `[nodebuff]48566` |
-| Energy to spare → Shred | `[reserve:52610/Rip/Rake/48566]Shred` |
+| Mangle (Cat) expired → Mangle (Cat) | `[nodebuff]Mangle (Cat)` |
+| Energy to spare → Shred | `[reserve:Savage Roar/Rip/Rake/Mangle (Cat)]Shred` |
 | Otherwise pool | falls out automatically |
 
 ```
-/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]52610;[buff:Clearcast]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]48566;[reserve:52610/Rip/Rake/48566]Shred
+/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[buff:Clearcasting]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]Mangle (Cat);[reserve:Savage Roar/Rip/Rake/Mangle (Cat)]Shred
 ```
 
-171 characters.
+200 characters.
 
 Notes on why this works:
 
-- `Tiger` and `Berserk` are unique prefixes in a druid's spellbook. Two names
-  here are not, and both are written as spell IDs. `Mangle` matches Cat and
-  Bear. **`Savage` matches Savage Roar and Savage Defense**, the passive every
-  druid learns at level 40 — so Savage Roar is `52610`. `/mdsl check Savage`
-  reports the ambiguity rather than guessing, and an ambiguous reference makes
-  the clause skip silently, which on this macro means never roaring at all.
-  Check a prefix before you trust it.
-- `Clearcast` is matched against the auras actually on you, not the spellbook;
-  procs have no spellbook entry.
+- **Spells are spelled out, because there is room.** Reach for a prefix or an
+  ID only when you need the characters back. `Tiger` stays a prefix because it
+  is unique and short; the rest are written in full.
+- **Two of those names cannot be shortened to a prefix.** `Mangle` matches Cat
+  and Bear. **`Savage` matches Savage Roar and Savage Defense**, the passive
+  every druid learns at level 40. An ambiguous reference does not error — the
+  clause is skipped in silence, which on this macro would mean never roaring at
+  all. `/mdsl check Savage` reports it rather than guessing. Check a prefix
+  before you trust it; a full name is never ambiguous.
+- `Clearcasting` is matched against the auras actually on you, not the
+  spellbook; procs have no spellbook entry, so this is not a spell reference
+  at all.
 - The `ready:` checks on Tiger's Fury and Berserk are gone — clauses skip
   themselves on cooldown.
 - "Pooling energy first if needed" needs no syntax. Any clause that matches but
@@ -48,13 +51,13 @@ The client cannot determine your position relative to an arbitrary unit, so
 second button that swaps the filler:
 
 ```
-/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]52610;[cp=5,nodebuff]Rip;[nodebuff]Rake;48566
+/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[cp=5,nodebuff]Rip;[nodebuff]Rake;Mangle (Cat)
 ```
 
 Or fold it into one with a modifier, since `mod:` is a stock condition:
 
 ```
-/mcast [mod:alt,buff:Clearcast]48566;[buff:Clearcast]Shred;...
+/mcast [mod:alt,buff:Clearcasting]Mangle (Cat);[buff:Clearcasting]Shred;...
 ```
 
 ---
@@ -68,15 +71,15 @@ real pack Swipe out-damages maintaining bleeds on every target:
 |---|---|
 | Energy < 40 and Tiger's Fury ready → Tiger's Fury | `[energy<40]Tiger` |
 | Berserk ready and TF on cooldown ≥ 15s → Berserk | `[cd:Tiger>15]Berserk` |
-| ≥1 combo point and Savage Roar expired → Savage Roar | `[cp>0,nobuff]52610` |
+| ≥1 combo point and Savage Roar expired → Savage Roar | `[cp>0,nobuff]Savage Roar` |
 | No combo points, pack will outlive 5 Swipes → Rake | `[cp=0,nodebuff]Rake` |
-| Otherwise Swipe (Cat), pooling first | `62078` |
+| Otherwise Swipe (Cat), pooling first | `Swipe (Cat)` |
 
 ```
-/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]52610;[cp=0,nodebuff]Rake;62078
+/mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[cp=0,nodebuff]Rake;Swipe (Cat)
 ```
 
-89 characters.
+101 characters.
 
 Rake is here only to buy a combo point for Savage Roar — that is why it is
 gated on `cp=0` rather than on the bleed being down. Swipe generates no combo
@@ -84,8 +87,8 @@ points, so without that clause Savage Roar could never come back up, and Savage
 Roar is a 30% buff to every Swipe that follows.
 
 The last clause is bare on purpose. "Pooling Energy first if needed" is the
-default behaviour, so a naked `62078` already means *wait for 50 energy, then
-Swipe*. There is no `reserve` here because nothing else is competing for the
+default behaviour, so a naked `Swipe (Cat)` already means *wait for 50 energy,
+then Swipe*. There is no `reserve` here because nothing else is competing for the
 energy.
 
 The one judgement call the macro cannot make is "will this pack outlive five
@@ -110,7 +113,7 @@ casts at all as long as you shift back before capping.
 
 The obvious way to write this is one macro holding both branches, each clause
 guarded by `form:`. Do not. It does not fit — the full weave plus a full cat
-rotation is 357 characters — and it does not need to.
+rotation is over 400 characters spelled out — and it does not need to.
 
 **Druid forms swap the action bar.** Cat Form and Dire Bear Form each replace
 the main bar with their own page, so a macro in slot *N* of the Cat page and a
@@ -136,41 +139,47 @@ it, and then one page's list runs in the wrong form.
 
 ### Single target
 
-**Cat page** — 214 characters:
+**Cat page** — 252 characters:
 
 ```
-/mc [energy<40]Tiger;[cd:Tiger>15]50334;[cp>0,nobuff]52610;[buff:Clear]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff:Mangle]48566;[reserve:52610/Rip/Rake/48566]Shred;[energy<40,debuff:Rip>4s,nobuff:Berserk]9634
+/mc [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[buff:Clearcasting]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff:Mangle]Mangle (Cat);[reserve:Savage Roar/Rip/Rake/48566]Shred;[energy<40,debuff:Rip>4s,nobuff:Berserk]Dire Bear Form
 ```
 
-**Bear page** — 104 characters:
+**Bear page** — 133 characters:
 
 ```
-/mc [energy>70][debuff:Rip<3s][buff:Clear]768;[nopool]5229;[nopool]48564;[nopool]48568;[nopool]48480;768
+/mc [energy>70][debuff:Rip<3s][buff:Clearcasting]Cat Form;[nopool]Enrage;[nopool]Mangle (Bear);[nopool]Lacerate;[nopool]Maul;Cat Form
 ```
 
 | Priority | Written as |
 |---|---|
 | **Cat page** | |
 | Energy < 40 and Tiger's Fury ready → Tiger's Fury | `[energy<40]Tiger` |
-| Berserk ready, TF on cooldown ≥ 15s → Berserk | `[cd:Tiger>15]50334` |
-| ≥1 combo point, Savage Roar expired → Savage Roar | `[cp>0,nobuff]52610` |
-| Clearcasting proc → Shred | `[buff:Clear]Shred` |
+| Berserk ready, TF on cooldown ≥ 15s → Berserk | `[cd:Tiger>15]Berserk` |
+| ≥1 combo point, Savage Roar expired → Savage Roar | `[cp>0,nobuff]Savage Roar` |
+| Clearcasting proc → Shred | `[buff:Clearcasting]Shred` |
 | 5 combo points, Rip expired → Rip | `[cp=5,nodebuff]Rip` |
 | Rake expired → Rake | `[nodebuff]Rake` |
-| Mangle debuff gone → Mangle (Cat) | `[nodebuff:Mangle]48566` |
-| Energy to spare → Shred | `[reserve:52610/Rip/Rake/48566]Shred` |
-| Energy < 40, Rip has room, no Berserk → weave | `[energy<40,debuff:Rip>4s,nobuff:Berserk]9634` |
+| Mangle debuff gone → Mangle (Cat) | `[nodebuff:Mangle]Mangle (Cat)` |
+| Energy to spare → Shred | `[reserve:Savage Roar/Rip/Rake/48566]Shred` |
+| Energy < 40, Rip has room, no Berserk → weave | `[energy<40,debuff:Rip>4s,nobuff:Berserk]Dire Bear Form` |
 | **Bear page** | |
-| Energy > 70, or Rip < 3s, or Clearcasting → Cat Form | `[energy>70][debuff:Rip<3s][buff:Clear]768` |
-| → Enrage | `[nopool]5229` |
-| → Mangle (Bear) | `[nopool]48564` |
-| → Lacerate | `[nopool]48568` |
-| → Maul | `[nopool]48480` |
-| Nothing left to spend → Cat Form | `768` |
+| Energy > 70, or Rip < 3s, or Clearcasting → Cat Form | `[energy>70][debuff:Rip<3s][buff:Clearcasting]Cat Form` |
+| → Enrage | `[nopool]Enrage` |
+| → Mangle (Bear) | `[nopool]Mangle (Bear)` |
+| → Lacerate | `[nopool]Lacerate` |
+| → Maul | `[nopool]Maul` |
+| Nothing left to spend → Cat Form | `Cat Form` |
 
 The entry clause is last on the cat page because bear weaving replaces the
 *pool* step at the bottom of that list and nothing else. When `reserve` fails
 you have no cat cast worth making, and that is exactly the moment to shift.
+
+The cat page is the one macro here that still carries a spell ID: `48566` in
+the `reserve` list, where the full `Mangle (Cat)` would put it at 259 and over
+the limit. That is the only reason — this ID is buying characters, not settling
+an ambiguity, and the same spell is written out on the clause above it. Every
+other macro in this file fits spelled out.
 
 The three exit conditions are one clause with three OR'd groups, which is how
 Blizzard's grammar already reads multiple bracket sets.
@@ -186,8 +195,8 @@ Two engine behaviours shape them, and both are worth knowing before you edit:
   *pools* — the macro casts nothing and stops rather than trying the next
   clause. In bear that would strand you: at 10 rage, Mangle (Bear) would match,
   fail its cost check and halt the list before the exit. Hence `[nopool]` on
-  every rage-funded clause, which makes them fall through, and the bare `768`
-  at the end to guarantee a way out.
+  every rage-funded clause, which makes them fall through, and the bare
+  `Cat Form` at the end to guarantee a way out.
 
 ### AoE
 
@@ -196,20 +205,20 @@ Lacerate, and Maul is worth queuing — with Glyph of Maul it both doubles Maul'
 damage and doubles its chance to proc Omen of Clarity, which sends you back to
 cat sooner.
 
-**Cat page** — 130 characters:
+**Cat page** — 160 characters:
 
 ```
-/mc [energy<40]Tiger;[cd:Tiger>15]50334;[cp>0,nobuff]52610;[cp=0,nodebuff]Rake;[reserve:52610]62078;[energy<40,nobuff:Berserk]9634
+/mc [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[cp=0,nodebuff]Rake;[reserve:Savage Roar]Swipe (Cat);[energy<40,nobuff:Berserk]Dire Bear Form
 ```
 
-**Bear page** — 75 characters:
+**Bear page** — 100 characters:
 
 ```
-/mc [energy>70][buff:Clear]768;[nopool]5229;[nopool]48562;[nopool]48480;768
+/mc [energy>70][buff:Clearcasting]Cat Form;[nopool]Enrage;[nopool]Swipe (Bear);[nopool]Maul;Cat Form
 ```
 
-Note the Swipe filler is `[reserve:52610]62078` here, not the bare `62078` of
-the non-weaving AoE macro. A bare clause would pool when energy ran low and
+Note the Swipe filler is `[reserve:Savage Roar]Swipe (Cat)` here, not the bare
+`Swipe (Cat)` of the non-weaving AoE macro. A bare clause would pool when energy ran low and
 stop the list before it ever reached the entry clause — the weave would never
 fire. `reserve` fails its condition instead of pooling, so evaluation
 continues.
@@ -223,10 +232,10 @@ Primal Gore, and re-stacking from zero is expensive enough to be worth
 protecting. So this list will spend Clearcasting procs on Lacerate and will
 even risk capping energy rather than let the stack drop.
 
-**Bear page** — 192 characters, replacing the single-target bear macro above:
+**Bear page** — 232 characters, replacing the single-target bear macro above:
 
 ```
-/mc [debuff:Lacerate<3s,nopool]48568;[energy>70][debuff:Rip<3s]768;[debuff:Lacerate<5,nopool]48568;[debuff:Lacerate<9s,nopool]48568;[buff:Clear]768;[nopool]5229;[nopool]48564;[nopool]48480;768
+/mc [debuff:Lacerate<3s,nopool]Lacerate;[energy>70][debuff:Rip<3s]Cat Form;[debuff:Lacerate<5,nopool]Lacerate;[debuff:Lacerate<9s,nopool]Lacerate;[buff:Clearcasting]Cat Form;[nopool]Enrage;[nopool]Mangle (Bear);[nopool]Maul;Cat Form
 ```
 
 The cat page is unchanged.
@@ -250,11 +259,12 @@ already in the list.
 
 The cat page keeps its own Mangle clause even though the weave applies Mangle
 (Bear) constantly, because the two are not interchangeable the moment you stop
-weaving. It is written `[nodebuff:Mangle]48566`, not `[nodebuff]48566`: that is
-an *aura* prefix, matched against the debuffs actually on the target, and since
-Mangle (Cat) and Mangle (Bear) never coexist the prefix is unambiguous there.
-One clause is therefore satisfied by either form's Mangle, and an active weave
-keeps it up for free.
+weaving. Note the condition and the spell are deliberately different: it is
+written `[nodebuff:Mangle]Mangle (Cat)`, not `[nodebuff]Mangle (Cat)`. The
+condition is an *aura* prefix, matched against the debuffs actually on the
+target, and since Mangle (Cat) and Mangle (Bear) never coexist that prefix is
+unambiguous there. One clause is therefore satisfied by either form's Mangle,
+and an active weave keeps it up for free.
 
 This is the exact opposite of the spellbook rule — `Mangle` is a bad spell
 reference and a good aura reference. If your raid has an Arms warrior you can

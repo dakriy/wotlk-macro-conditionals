@@ -13,8 +13,8 @@ Condition reference is in [language.md](language.md). This file is macros.
 
 ## Feral cat, single target
 
-The reference case — Wowhead's full WotLK priority list, energy pooling and all,
-in 200 of the 255 characters available.
+Wowhead's full WotLK priority list, energy pooling and all, in 200 of the 255
+characters available.
 
 ```
 /mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[buff:Clearcasting]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]Mangle (Cat);[reserve:Savage Roar/Rip/Rake/Mangle (Cat)]Shred
@@ -32,19 +32,17 @@ in 200 of the 255 characters available.
 | Energy to spare | `[reserve:…]Shred` |
 | Otherwise pool | *nothing to write — pooling is the default* |
 
-Two things are doing more work than they look. `[reserve:…]` is the whole
-"do I have energy to spare, counting what I'll need for refreshes" rule, and the
-final "otherwise pool" needs no clause at all: when `reserve` fails, nothing
-matches and nothing is cast.
+`[reserve:…]` carries the "do I have energy to spare, counting refreshes" rule.
+The final "otherwise pool" needs no clause: when `reserve` fails, nothing matches
+and nothing is cast.
 
-`Savage` and `Mangle` are ambiguous prefixes and must be written in full — see
-[Naming spells](language.md#naming-spells), because the failure is silent.
+`Savage` and `Mangle` are ambiguous prefixes, so both are written in full. The
+failure is silent — see [Naming spells](language.md#naming-spells).
 
 ### Shred needs you behind the target
 
-The client can't tell where you are relative to a mob, so `Shred` gets issued
-and refused server-side when you're in front. Keep a second button that swaps
-the filler:
+The client can't tell where you're standing, so `Shred` gets issued and refused
+server-side when you're in front. Keep a second button that swaps the filler:
 
 ```
 /mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[cp=5,nodebuff]Rip;[nodebuff]Rake;Mangle (Cat)
@@ -62,40 +60,38 @@ On a real pack, Swipe beats maintaining bleeds on everything.
 /mcast [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[cp=0,nodebuff]Rake;Swipe (Cat)
 ```
 
-Rake is gated on `cp=0`, not on the bleed being down, because it's only there to
-buy a combo point — Swipe generates none, so without it Savage Roar could never
-come back up, and Savage Roar is +30% to every Swipe after it.
+Rake is gated on `cp=0`, not on the bleed being down. It's only there to buy a
+combo point: Swipe generates none, so without it Savage Roar could never come
+back up — and Savage Roar is +30% to every Swipe after it.
 
-The bare `Swipe (Cat)` at the end already means *wait for 50 energy, then
-Swipe*. Pooling is the default.
+The bare `Swipe (Cat)` already means *wait for 50 energy, then Swipe*. Pooling is
+the default.
 
 ---
 
 ## Bear weaving
 
-When you're energy starved, Dire Bear Form has rage-funded abilities to spend
-the time on, and **energy keeps regenerating while you're in bear** — so the
-weave costs no cat casts at all, as long as you shift back before capping. Worth
-roughly 4% DPS.
+When you're energy starved, Dire Bear Form has rage-funded abilities to spend the
+time on, and **energy keeps regenerating while you're in bear**. Shift back
+before capping and the weave costs no cat casts at all. Worth roughly 4% DPS.
 
 > Wowhead and Icy Veins now call bear weaving obsolete. That's an **April 2023
 > hotfix to WotLK Classic** which made Omen of Clarity proc from Faerie Fire.
 > 3.3.5a has no such hotfix, so on a private server it's fully live.
 
-Energy regenerating in bear is the premise, and it's confirmed on this client —
-see [Energy in bear form](TECHNICAL_DETAILS.md#energy-in-bear-form).
+That premise is confirmed on this client — see
+[Energy in bear form](TECHNICAL_DETAILS.md#energy-in-bear-form).
 
 ### Use two macros, not one
 
 Don't write this as one macro with `form:` guards on every clause. It doesn't
 fit, and it doesn't need to.
 
-**Druid forms swap the action bar.** A macro in slot *N* of the Cat page and a
-macro in slot *N* of the Bear page are the same key — two macros, one button,
-255 characters each instead of 255 shared.
+**Druid forms swap the action bar.** Slot *N* of the Cat page and slot *N* of the
+Bear page are the same key. Two macros, one button, 255 characters each.
 
-The macro still does the shifting: the cat list ends by casting Dire Bear Form,
-the bear list exits by casting Cat Form. The bar swap just routes your *next*
+The macro still does the shifting — the cat list ends by casting Dire Bear Form,
+the bear list exits by casting Cat Form. The bar swap only routes your *next*
 press to the right list.
 
 ```
@@ -103,9 +99,10 @@ press in cat  ->  cat list   ->  casts Dire Bear Form  ->  bar swaps
 press again   ->  bear list  ->  ... casts Cat Form    ->  bar swaps back
 ```
 
-Each shift costs a press and a global cooldown either way. The one requirement
-is that the swap actually happens — stock behaviour, but Bartender and Dominos
-can be told not to.
+Each shift costs a press and a global cooldown either way.
+
+The swap has to actually happen. It's stock behaviour, but Bartender and Dominos
+can be configured out of it.
 
 ### Single target
 
@@ -121,33 +118,33 @@ can be told not to.
 /mc [energy>70][debuff:Rip<3s][buff:Clearcasting]Cat Form;[nopool]Enrage;[nopool]Mangle (Bear);[nopool]Lacerate;[nopool]Maul;Cat Form
 ```
 
-The cat list is the single-target rotation with one clause added at the bottom:
-weaving replaces the *pool* step and nothing else, so the entry sits below the
-`reserve` filler. When `reserve` fails you have no cat cast worth making, and
-that's exactly the moment to shift.
+The cat list is the single-target rotation with one clause added at the bottom.
+Weaving replaces the *pool* step and nothing else, so the entry sits below the
+`reserve` filler: when `reserve` fails you have no cat cast worth making, which
+is exactly when to shift.
 
 The bear list exits on energy > 70, Rip about to drop, or a Clearcasting proc
 worth spending in cat — three OR'd groups on one clause.
 
-Two details you need if you edit these:
+Two things to know before you edit these:
 
-- **`[nopool]` on every rage clause.** An unaffordable clause pools, stopping
-  the list. At 10 rage, Mangle (Bear) would match, fail its cost check and halt
-  before the exit — stranding you in bear on a dead button. `[nopool]` makes it
-  fall through, and the bare `Cat Form` at the end guarantees a way out.
-- **`[nodebuff:Mangle]Mangle (Cat)`** — the condition and the spell differ on
-  purpose. The condition is an aura prefix matching either form's Mangle, so one
-  clause is satisfied by the bear Mangle your weave is already applying. Drop it
-  entirely if your raid has an Arms warrior; Trauma is the same debuff.
+- **`[nopool]` on every rage clause.** An unaffordable clause pools and stops the
+  list. At 10 rage Mangle (Bear) matches, fails its cost check and halts before
+  the exit, stranding you in bear on a dead button. `[nopool]` makes it fall
+  through; the bare `Cat Form` guarantees a way out.
+- **`[nodebuff:Mangle]Mangle (Cat)`** uses a different name in the condition than
+  in the spell, deliberately. The condition is an aura prefix matching either
+  form's Mangle, so the bear Mangle your weave already applies satisfies it. Drop
+  the clause entirely if your raid has an Arms warrior — Trauma is the same
+  debuff.
 
-The `48566` in the reserve list is the one spell ID left in this file. Spelled
-out it lands at 259 — over the limit by four.
+`48566` is the one spell ID left in this file. Spelled out, the macro hits 259.
 
 ### AoE
 
 Same shape, with the bear globals going to Swipe (Bear). Maul is worth queuing:
-with Glyph of Maul it doubles its own damage *and* its chance to proc Omen of
-Clarity, which sends you back to cat sooner.
+Glyph of Maul doubles its damage *and* its chance to proc Omen of Clarity, which
+sends you back to cat sooner.
 
 **Cat page**, 160 characters:
 
@@ -161,16 +158,16 @@ Clarity, which sends you back to cat sooner.
 /mc [energy>70][buff:Clearcasting]Cat Form;[nopool]Enrage;[nopool]Swipe (Bear);[nopool]Maul;Cat Form
 ```
 
-Note the Swipe filler is `[reserve:Savage Roar]Swipe (Cat)` here, not the bare
+The Swipe filler is `[reserve:Savage Roar]Swipe (Cat)` here, not the bare
 `Swipe (Cat)` of the non-weaving version. A bare clause would pool at low energy
-and stop the list before it ever reached the entry — the weave would never fire.
+and stop the list before reaching the entry, so the weave would never fire.
 
 ### Lacerate weaving
 
 The advanced variant, worth a further ~2% on fights over ~100 seconds. Lacerate
 ticks are ~18% of your bear damage, bypass armor and can crit, and re-stacking
-from zero is expensive — so this list spends Clearcasting procs on Lacerate and
-will even risk capping energy rather than let the stack drop.
+from zero is expensive. So this list spends Clearcasting procs on Lacerate and
+will risk capping energy rather than let the stack drop.
 
 **Bear page**, 232 characters. Cat page unchanged.
 
@@ -179,11 +176,12 @@ will even risk capping energy rather than let the stack drop.
 ```
 
 `[debuff:Lacerate<5]` counts stacks; `[debuff:Lacerate<9s]` counts seconds. The
-emergency refresh sits above the exit and the stack-building below it: a
-Lacerate about to drop outranks going back to cat, building a stack doesn't.
+emergency refresh sits above the exit, stack-building below it: a Lacerate about
+to drop outranks going back to cat, building a stack doesn't.
 
 Not implemented: the guide's "under 10 rage, powershift for the Furor rage". It
-needs a trip through caster form for a global. Enrage answers the same problem.
+needs a trip through caster form for a global, and Enrage solves the same
+problem.
 
 ---
 
@@ -241,8 +239,8 @@ needs a trip through caster form for a global. Enrage answers the same problem.
 
 ## Predicate targeting
 
-Choosing a unit from game state and then casting on it — the one thing an addon
-fundamentally cannot do.
+Choosing a unit from game state and then casting on it. The one thing an addon
+cannot do.
 
 **Heal whoever needs it most**
 
@@ -274,8 +272,8 @@ When a button does nothing, ask why:
 /mdsl explain /mcast [energy<40]TF;Shred
 ```
 
-It prints each clause, each condition with pass/fail, and the decision —
-including whether it deliberately pooled.
+It prints every clause and condition with pass/fail, and the decision — including
+whether it pooled on purpose.
 
 ```
 /mdsl check Savage      is this name what I think it is
@@ -283,5 +281,5 @@ including whether it deliberately pooled.
 /mdsl safe              revert to stock casting for the session
 ```
 
-`/mdsl debug` is the one that catches ambiguous *aura* prefixes, which fail
+`/mdsl debug` is the one that catches ambiguous *aura* prefixes. They fail
 quietly otherwise.

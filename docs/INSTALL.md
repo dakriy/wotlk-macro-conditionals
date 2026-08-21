@@ -3,8 +3,7 @@
 This installs the macro system into your WoW client, where it shows up as
 **MacroDSL** — you type `/mcast` to use it and `/mdsl` to check on it.
 
-It is one command. Nothing here is permanent: [uninstalling](#undoing-it-all)
-is one command too.
+One command to install, [one to undo](#undoing-it-all).
 
 ## Before you start
 
@@ -23,16 +22,15 @@ compilers.
   [python.org](https://www.python.org/downloads/windows/), and on the first
   screen of the installer tick **"Add python.exe to PATH"**.
 
-**In the commands below, replace `<WoW>` with the folder your game is in** —
-the one containing `Wow.exe` and the `Data` folder. Keep the quotes; they are
-what makes spaces in the path work.
+**Replace `<WoW>` below with your game folder** — the one containing `Wow.exe`
+and `Data`. Keep the quotes; they're what makes spaces in the path work.
 
 ---
 
 ## Step 1 — Run the installer
 
-Open a terminal in this project's folder — on Windows, press Win+R, type
-`powershell`, Enter, and `cd` to wherever you unpacked it.
+Open a terminal in this project's folder. On Windows: Win+R, `powershell`,
+Enter, then `cd` to wherever you unpacked it.
 
 **On Linux**
 
@@ -65,18 +63,15 @@ If it stops, it says why and leaves everything as it found it.
 <details>
 <summary>What those three steps are</summary>
 
-1. The game checks its own interface files and refuses to start if any of them
-   changed, so that check gets switched off — six bytes of `Wow.exe`, with
-   your original saved next to it as `Wow.exe.orig`. If you have previously
-   run [Project Reforged's patcher](https://github.com/Stormhand-dev/WoW-3.3.5-Patcher---Project-Reforged),
-   this is already done and the installer says so and moves on.
-2. Two of the game's own interface files need a few lines added, so they are
-   read out of the game's archives and edited in memory. Blizzard's files are
-   never modified where they sit, and none of them are shipped in this
-   project.
-3. Everything — the edited copies and the MacroDSL engine — is written into a
-   single new file in your `Data` folder. That one file is the whole
-   installation.
+1. The game refuses to start if its interface files changed, so that check gets
+   switched off: six bytes of `Wow.exe`, original saved as `Wow.exe.orig`. If
+   you've run [Project Reforged's patcher](https://github.com/Stormhand-dev/WoW-3.3.5-Patcher---Project-Reforged),
+   this is already done and the installer moves on.
+2. Two of the game's interface files need a few lines added, so they're read
+   from the archives and edited in memory. Blizzard's files are never modified
+   in place, and none are shipped in this project.
+3. The edited copies and the MacroDSL engine go into a single new file in your
+   `Data` folder. That one file is the whole installation.
 
 </details>
 
@@ -93,10 +88,10 @@ Start WoW and log in. Type these in chat:
 /mcast [runicpower>=40]Death Coil;Icy Touch  should pick based on your resources
 ```
 
-Then put a `/mcast` line into a normal macro and drag it to your action bar.
-The icon should change to whatever the next press will cast.
+Then put a `/mcast` line in a normal macro and drag it to your action bar. The
+icon should change to whatever the next press will cast.
 
-That's it. See [language.md](language.md) and [examples.md](examples.md) for what
+That's it. [language.md](language.md) and [examples.md](examples.md) cover what
 you can write.
 
 ---
@@ -118,15 +113,14 @@ python3 install.py "<WoW>" --check
 | A button does nothing when you press it | Usually correct behaviour — it's waiting for enough energy. Type `/mdsl explain <your macro line>` to see exactly what it decided and why. |
 | Something is behaving badly and you want it to stop | `/mdsl safe` turns it off for the rest of the session. |
 
-`/mdsl explain` is the tool to reach for first for anything unexpected: it
-walks through your macro line by line with your live values and casts nothing.
+Reach for `/mdsl explain` first for anything unexpected. It walks your macro
+clause by clause against your live values, and casts nothing.
 
-The engine also switches itself off rather than misbehaving if it ever hits an
-internal error, so the worst case is a button that does nothing — never a dead
-action bar.
+On an internal error the engine switches itself off rather than misbehave. The
+worst case is a button that does nothing, never a dead action bar.
 
-If you change anything in the project and want it in the game, just run the
-installer again; it replaces what it wrote last time.
+To push a change from the project into the game, run the installer again. It
+replaces what it wrote last time.
 
 ---
 
@@ -136,9 +130,9 @@ installer again; it replaces what it wrote last time.
 python3 install.py "<WoW>" --uninstall
 ```
 
-That deletes the file it added. It leaves `Wow.exe` patched, because that
-patch only stops the game rejecting modified interface files and does nothing
-on its own — but if you want the executable back as it was:
+That deletes the file it added. It leaves `Wow.exe` patched. That patch only
+stops the game rejecting modified interface files and does nothing on its own.
+To put the executable back as it was:
 
 ```bash
 python3 install.py "<WoW>" --uninstall --restore-exe
@@ -150,22 +144,20 @@ Nothing else is touched. None of Blizzard's files were changed where they sit.
 
 ## Giving it to other people
 
-They need the patched `Wow.exe` as well as the archive, which is a real cost: a
-modified executable often trips antivirus, and it's a much bigger ask than
-handing someone a file to drop in.
+They need the patched `Wow.exe` as well as the archive. That's a real cost — a
+modified executable often trips antivirus, and it's a bigger ask than handing
+someone a file to drop in.
 
-Anyone who doesn't install it isn't broken or disadvantaged. They just don't
-have a `/mcast` command.
+Anyone who skips it isn't broken or disadvantaged. They just have no `/mcast`.
 
 ---
 
 ## Why it has to patch the game
 
-Short version: an add-on physically cannot do this. WoW deliberately blocks
-add-ons from picking a spell based on what's happening and then casting it, and
-that block has no way around it from add-on code. The only place that
-restriction doesn't apply is the game's own interface files — which are
-signature-checked, hence the patch.
+An add-on physically cannot do this. WoW blocks add-ons from picking a spell
+based on live state and then casting it, and there's no way around that from
+add-on code. The one place the restriction doesn't apply is the game's own
+interface files — which are signature-checked, hence the patch.
 
-The long version, with the specific functions and failure messages involved, is
-in [TECHNICAL_DETAILS.md](TECHNICAL_DETAILS.md).
+The long version, with the functions and failure messages involved, is in
+[TECHNICAL_DETAILS.md](TECHNICAL_DETAILS.md).

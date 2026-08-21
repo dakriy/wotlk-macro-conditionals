@@ -1,7 +1,6 @@
 # The language
 
-The grammar is Blizzard's, unchanged. If you can write a stock macro you can
-write these — there are just more conditions available.
+The grammar is Blizzard's, unchanged. There are just more conditions.
 
 ```
 /mcast [cond,cond][cond] Spell; [cond] Other Spell; Fallback
@@ -11,12 +10,11 @@ write these — there are just more conditions available.
 - Conditions in one `[...]` group are **AND**'d; multiple groups are **OR**'d.
 - A clause with no brackets always passes — use it as the fallback.
 
-`/mcast` (short form `/mc`) is a new command, not a replacement. Your existing
-`/cast` macros are untouched.
+`/mcast` (short form `/mc`) is a new command, not a replacement. Your `/cast`
+macros are untouched.
 
-Anything this doesn't recognise is handed to Blizzard's parser, so `mod:`,
-`stance:`, `form:`, `harm`, `combat`, `equipped:`, `stealth`, `group:` and the
-rest keep working exactly as they always did.
+Unrecognised conditions go to Blizzard's parser, so `mod:`, `stance:`, `form:`,
+`harm`, `combat`, `equipped:`, `stealth` and `group:` all still work.
 
 ## Writing a condition
 
@@ -30,9 +28,9 @@ noname                     negation
 Operators are `>` `<` `>=` `<=` `=` `~=`. A value is a plain number, a
 percentage (`20%`), or seconds (`4s`).
 
-## Three defaults worth knowing
+## Defaults
 
-These are why the macros in [examples.md](examples.md) are as short as they are.
+These keep the macros in [examples.md](examples.md) short.
 
 **A bare condition refers to the clause's own spell.**
 
@@ -44,19 +42,18 @@ These are why the macros in [examples.md](examples.md) are as short as they are.
 `[ready:X]`. `[force]` opts out.
 
 **Unit-relative conditions follow the group's unit**, default `target`. `@unit`
-sets it; conditions prefixed `my` always mean you.
+sets it. Conditions prefixed `my` always mean you.
 
 ## Pooling
 
 When a clause's conditions pass but you can't afford the spell, the engine casts
-**nothing** and stops — it does not fall through to something cheaper.
+**nothing** and stops. It does not fall through to something cheaper.
 
-That is how "pool energy first" is expressed. A feral short on energy for Rake
-should wait for Rake, not spend it on Shred. Keep pressing; the press where
-energy crosses the line fires it. `[nopool]` opts out.
+This is how you pool. A feral short on energy for Rake should wait for Rake, not
+spend it on Shred. Keep pressing; the press where energy crosses the line fires
+it. `[nopool]` opts out.
 
-Affordability accounts for cost-nullifying procs, so a Clearcasting Shred is
-affordable at 0 energy.
+Procs count: a Clearcasting Shred is affordable at 0 energy.
 
 ---
 
@@ -99,10 +96,9 @@ You rarely need `ready` — clauses already skip themselves on cooldown.
 
 ## Auras
 
-No operator is a presence test, a number compares **stacks**, an `s` suffix
-compares **remaining seconds**. An absent aura reads as zero of both, which is
-why `<3s` is the natural "refresh it" test — it covers expiring *and* already
-gone.
+No operator is a presence test. A number compares **stacks**, an `s` suffix
+compares **remaining seconds**. An absent aura reads as zero of both, so `<3s`
+is the natural "refresh it" test: it covers expiring *and* already gone.
 
 | | Unit | Caster |
 |---|---|---|
@@ -119,13 +115,12 @@ gone.
 [noanydebuff:Mangle (Cat)]Mangle (Cat)     any feral's Mangle counts
 ```
 
-`debuff` means *your* debuff, because a rotation almost always means its own
-DoT and another druid's Rip must not read as yours. Use `anydebuff` when any
-caster will do.
+`debuff` means *your* debuff. Another druid's Rip must not read as yours. Use
+`anydebuff` when any caster will do.
 
-Aura names are matched against the auras actually present, not the spellbook —
-exact first, then unique prefix — so `[buff:Clearcast]` finds Clearcasting even
-though procs have no spellbook entry. IDs work too.
+Aura names match the auras actually present, not the spellbook: exact first,
+then unique prefix. So `[buff:Clearcast]` finds Clearcasting even though procs
+have no spellbook entry. IDs work too.
 
 ## Casting
 
@@ -134,9 +129,8 @@ though procs have no spellbook entry. IDs work too.
 | `casting[:name]` | *unit* is casting or channelling |
 | `interruptible` | *unit* is casting something interruptible |
 
-`interruptible` rests on `UnitCastingInfo`'s `notInterruptible` return, which is
-unverified on 3.3.5a. If it turns out to be absent this degrades to "is
-casting".
+`interruptible` reads `UnitCastingInfo`'s `notInterruptible`, which is
+unverified on 3.3.5a. If it's absent, this degrades to "is casting".
 
 ## Situational
 
@@ -161,29 +155,26 @@ casting".
 ```
 
 True when you can cast this clause's spell now **and** still afford to reapply
-everything listed as it expires, counting regeneration in the meantime. This is
-the test that separates a filler from pooling.
+everything listed as it expires. This is what separates a filler from pooling.
 
 Each listed spell is paired with the aura of the same name, checked as your buff
 then as your debuff on *unit*. Costs come from the client, so talents and glyphs
-are handled; a proc that is up is credited against this clause's own cast but
-not against the listed abilities, since it will be spent here.
+are handled. A live proc pays for this clause's own cast, not for the listed
+abilities — it gets spent here.
 
-The pool is whichever one **this clause's spell** spends — energy for `Shred`,
-mana for `Wrath` — and abilities spending anything else are ignored rather than
-charged. Only energy accrues over the plan, at 10/sec. Everything else credits
-no regeneration, which makes the check a plain budget sum and errs toward
-pooling.
+The pool is whichever one **this clause's spell** spends: energy for `Shred`,
+mana for `Wrath`. Abilities spending anything else are ignored. Only energy
+accrues over the plan, at 10/sec; every other pool credits nothing, making the
+check a plain budget sum.
 
-That is why `reserve` suits energy and rarely suits mana: failing it means
-waiting, which pays off against a 100 energy cap but just means standing still
-for a pool with no cap. `[mana>20%]Wrath` is usually the better mana idiom.
+So `reserve` suits energy and rarely mana. Failing it means waiting, which pays
+off against a 100 cap and does nothing for a pool without one. `[mana>20%]Wrath`
+is the better mana idiom.
 
 ## Clause modifiers
 
-Not conditions — they configure the clause and always pass. They can sit in any
-group and apply to the whole clause, so they still take effect when the group
-they're written in evaluates false.
+Not conditions. They configure the clause and always pass. They apply to the
+whole clause wherever you put them, including in a group that evaluates false.
 
 | | |
 |---|---|
@@ -198,28 +189,25 @@ When the vocabulary runs out:
 [lua:UnitPower("player", 3) > 40 and not IsMounted()]
 ```
 
-Compiled once and cached, evaluated with read-only access to globals. Errors are
-swallowed as false — `/mdsl debug` shows them. Avoid `]` inside the expression;
-it ends the condition group early.
+Compiled once and cached, with read-only access to globals. Errors are swallowed
+as false; `/mdsl debug` shows them. Avoid `]` inside the expression — it ends the
+condition group early.
 
 ---
 
 # Naming spells
 
-Resolution order: **a number is a spell ID**, then an **exact name** from your
-spellbook, then a **unique prefix** (`Tiger` finds Tiger's Fury). There is no
-alias table — IDs cover every case one would, and prefixes match your own
-localized spellbook, so they work on every locale for free.
+Resolution order: **a spell ID**, then an **exact name** from your spellbook,
+then a **unique prefix** (`Tiger` finds Tiger's Fury). There is no alias table.
 
-All three resolve to the same spell, so choosing between them is a question of
-room. **Write the full name by default**; it's the only form that's unambiguous
-on sight. Drop to a prefix where one is short and obviously what you meant, and
-to an ID only when you've run out of characters.
+All three resolve to the same spell, so the choice is about room. **Write the
+full name by default.** Drop to a prefix where one is short and obvious, and to
+an ID only when you've run out of characters.
 
-**An ambiguous prefix resolves to nothing, and the clause is skipped in
-silence** — no error, just an ability that never comes up. `Mangle` matches Cat
+**An ambiguous prefix resolves to nothing and the clause is skipped in
+silence.** No error — just an ability that never comes up. `Mangle` matches Cat
 and Bear. `Savage` matches Savage Roar *and* Savage Defense, the passive every
-druid learns at level 40, which is the kind of thing you won't think of.
+druid learns at 40. Check before you trust a prefix:
 
 ```
 /mdsl check Savage      -> ambiguous (matches 2 spells)
@@ -229,7 +217,7 @@ druid learns at level 40, which is the kind of thing you won't think of.
 
 ## Unit selectors
 
-Stock `@unit` works as always. Two selectors pick a unit by predicate instead:
+Stock `@unit` works as always. Two more pick a unit by rule:
 
 | | |
 |---|---|
@@ -241,11 +229,8 @@ Stock `@unit` works as always. Two selectors pick a unit by predicate instead:
 /mcast [@dispel:magic]Remove Curse
 ```
 
-This is the one capability an addon fundamentally cannot have: picking a target
-from game state and then casting on it is exactly what taint blocks.
-
 ## Multi-line macros
 
-Every line runs in the same frame and a press collapses to a single action, so a
-multi-line macro casts at most once, and once a line pools the later lines do
-nothing. Single-line with `;` is denser anyway.
+A press collapses to a single action, so a multi-line macro casts at most once,
+and once a line pools the rest do nothing. Single-line with `;` is denser
+anyway.

@@ -96,7 +96,7 @@ Start WoW and log in. Type these in chat:
 Then put a `/mcast` line into a normal macro and drag it to your action bar.
 The icon should change to whatever the next press will cast.
 
-That's it. See [syntax.md](syntax.md) and [examples.md](examples.md) for what
+That's it. See [language.md](language.md) and [examples.md](examples.md) for what
 you can write.
 
 ---

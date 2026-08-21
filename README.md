@@ -19,45 +19,33 @@ Bear weaving and the AoE rotations are in
 
 ## What it does
 
-You already write macros like `/cast [c1] A; [c2] B; C`, which means "cast the
-first one whose conditions are met". That is a priority list. This project
-keeps that exact grammar and just gives you far more to put in the brackets:
-health, energy, mana, cooldowns, buffs, debuffs, combo points, and picking a
-target by a rule instead of by name.
+You already write `/cast [c1] A; [c2] B; C` — "cast the first one whose
+conditions are met". That's a priority list. This keeps that exact grammar and
+gives you far more to put in the brackets: health, energy, mana, cooldowns,
+buffs, debuffs, combo points, and picking a target by rule instead of by name.
 
-Your existing `/cast` macros are untouched and keep working as they always did.
+Your existing `/cast` macros are untouched.
 
-Some things it decides for you, because they are what a priority list already
+Three things it decides for you, because they're what a priority list already
 means:
 
-- **A spell on cooldown is skipped**, and the next clause is tried. You don't
-  have to write "if it's ready" on every line. Add `[force]` if you want the
-  old behaviour.
-- **If you can't afford a spell, the button does nothing** rather than dropping
-  down to a cheaper one. That is how you pool energy: keep pressing, and the
-  press where you can finally afford it fires it. A feral short on energy for
-  Rake should wait for Rake, not spend it on Shred. Add `[nopool]` to opt out.
-- **Anything it doesn't recognise is handed back to Blizzard**, so `mod:`,
-  `stance:`, `harm`, `combat`, `equipped:` and friends all behave exactly as
-  they normally do.
-- **You name spells by exact name, unique prefix, or spell ID.** Write the
-  full name when it fits; reach for a prefix or an ID when you need the
-  characters. `Tiger` finds Tiger's Fury. Prefixes are rejected rather than
-  guessed at when they're ambiguous — `Mangle` matches Cat and Bear, `Savage`
-  matches Savage Roar and the Savage Defense passive — so those are spelled
-  out above. A near-miss mid-fight is a wipe, not a typo. `/mdsl check`
-  settles any of it before you find out the hard way.
+- **A spell on cooldown is skipped** and the next clause tried, so you never
+  write "if it's ready". `[force]` opts out.
+- **If you can't afford a spell the button does nothing**, rather than dropping
+  to something cheaper — that's how you pool energy. `[nopool]` opts out.
+- **Anything it doesn't recognise goes back to Blizzard**, so `mod:`, `stance:`,
+  `harm`, `combat` and friends behave exactly as they always did.
+
+Full language reference in [docs/language.md](docs/language.md).
 
 ## What it cannot do
 
 **One cast per keypress.** That's enforced deep in the game and isn't touched
-here. The button picks the right spell every time you press it; it does not
-fire spells on its own. A one-button rotation still means pressing at your
-normal rate, and there's no queuing or unattended play.
+here. The button picks the right spell each time you press it; it never fires on
+its own. A one-button rotation still means pressing at your normal rate.
 
-It also can't do anything the server would refuse. Every cast goes out as an
-ordinary cast and gets the ordinary server-side checks, so it opens no exploit
-surface. Someone without it installed simply has no `/mcast` command.
+It also can't do anything the server would refuse — every cast goes out as an
+ordinary cast and gets the ordinary checks, so it opens no exploit surface.
 
 ## Installing
 
@@ -82,24 +70,20 @@ live Blizzard service.
 | | |
 |---|---|
 | [docs/INSTALL.md](docs/INSTALL.md) | installing it, step by step |
-| [docs/syntax.md](docs/syntax.md) | the language |
-| [docs/conditions.md](docs/conditions.md) | every condition |
-| [docs/examples.md](docs/examples.md) | the feral rotations — single target, AoE, bear weaving — and simpler patterns |
+| [docs/language.md](docs/language.md) | the grammar and every condition |
+| [docs/examples.md](docs/examples.md) | feral single target, AoE and bear weaving, plus simpler patterns |
 | [docs/TECHNICAL_DETAILS.md](docs/TECHNICAL_DETAILS.md) | how it works inside, and why each choice was made |
 
 ## Status
 
 **Working end to end on a live 3.3.5a client.** Casting, conditions, spell
 resolution, and action-button icon and cooldown tracking are all confirmed in
-game.
+game, as is the one client behaviour bear weaving rests on — that energy keeps
+regenerating while you're in Dire Bear Form
+([details](docs/TECHNICAL_DETAILS.md#energy-in-bear-form)).
 
-The one client behaviour the bear-weaving examples depend on — that energy
-keeps regenerating, and stays readable, while you are in Dire Bear Form — is
-confirmed too. See *Energy in bear form* in
-[docs/TECHNICAL_DETAILS.md](docs/TECHNICAL_DETAILS.md).
-
-The decision logic is tested on its own — `lua5.1 tools/test.lua` runs 51 cases
-covering the feral rotation and the core semantics with no client involved.
+`lua5.1 tools/test.lua` runs 51 cases over the decision logic with no client
+involved.
 
 ## For developers
 

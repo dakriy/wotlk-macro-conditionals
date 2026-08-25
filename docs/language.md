@@ -129,6 +129,14 @@ stripped — so `[nodebuff]Mangle (Cat)` finds it, and either form's Mangle
 satisfies the other's clause. An aura genuinely named with a suffix, like
 Faerie Fire (Feral), still matches exactly and wins first.
 
+That retry needs **balanced** parentheses, so never shorten a name by cutting
+into its parenthetical. `Mangle (C` is a perfectly good unique prefix and casts
+correctly, but the retry cannot strip `(C`, so the clause stops seeing the plain
+`Mangle` debuff. Shorten `Mangle (Cat)` to the spell ID or leave it alone.
+
+Worse, an unbalanced `(` breaks the macro after it as well — see
+[Unbalanced parentheses](#unbalanced-parentheses).
+
 ## Casting
 
 | | |
@@ -226,6 +234,32 @@ druid learns at 40. Check before you trust a prefix:
 /mdsl check Tiger       -> Tiger's Fury
 /mdsl explain           -> why the macro on your cursor did what it did
 ```
+
+Passive talents sit in your spellbook and collide like anything else, which
+catches the obvious feral shortenings:
+
+| Prefix | Resolves to | Collides with |
+|---|---|---|
+| `Shr` | nothing | Shredding Attacks |
+| `Feroci` | nothing | Ferocity |
+| `Ferocio` | Ferocious Bite | — diverges from Ferocity at the 7th character |
+| `Savage R` | Savage Roar | — excludes Savage Defense |
+
+## Unbalanced parentheses
+
+Clauses are split on `;` at paren depth zero, so that `[lua:foo(a, b)]` survives
+the split intact. The cost is that **one unclosed `(` swallows the rest of the
+macro**: depth never returns to zero, no later `;` separates anything, and every
+remaining clause is absorbed into the first one's spell text.
+
+```
+/mcast [nodebuff]Mangle (C;Shred     one clause, spell "Mangle (C;Shred"
+```
+
+That resolves to nothing and the button goes dead — the `Shred` fallback never
+gets a chance to run. It is the same silence as an ambiguous prefix, with a
+larger blast radius, and it is the reason not to trim a name mid-parenthetical.
+`/mdsl explain` shows the clause count, which is the quickest way to spot it.
 
 ## Unit selectors
 

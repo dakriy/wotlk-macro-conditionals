@@ -80,7 +80,7 @@ game. So is the client behaviour bear weaving rests on: energy keeps regeneratin
 while you're in Dire Bear Form
 ([details](docs/TECHNICAL_DETAILS.md#energy-in-bear-form)).
 
-`lua5.1 tools/test.lua` runs 51 cases over the decision logic with no client
+`lua5.1 tools/test.lua` runs 96 cases over the decision logic with no client
 involved.
 
 ## For developers

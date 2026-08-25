@@ -28,9 +28,42 @@ local state = {
     cooldowns = {},          -- spell -> seconds remaining
 }
 
+-- Snapshotted before anything runs, so the reset() self-test below compares
+-- against the literal above rather than against a second copy of it that
+-- could drift. Add a field to `state` and forget it in reset() and that test
+-- fails, which is the only thing standing between here and order-dependent
+-- tests that pass until someone moves a block.
+local function DeepCopy(v)
+    if type(v) ~= "table" then return v end
+    local out = {}
+    for k, inner in pairs(v) do out[k] = DeepCopy(inner) end
+    return out
+end
+
+local function DeepEqual(a, b, path)
+    path = path or "state"
+    if type(a) ~= type(b) then return false, path .. ": type" end
+    if type(a) ~= "table" then
+        if a ~= b then
+            return false, path .. ": " .. tostring(b) .. " ~= " .. tostring(a)
+        end
+        return true
+    end
+    for k in pairs(a) do
+        local ok, why = DeepEqual(a[k], b[k], path .. "." .. tostring(k))
+        if not ok then return false, why end
+    end
+    for k in pairs(b) do
+        if a[k] == nil then return false, path .. "." .. tostring(k) .. ": left behind" end
+    end
+    return true
+end
+
+local PRISTINE = DeepCopy(state)
+
 local COST = {
     ["Tiger's Fury"] = 0, ["Berserk"] = 0, ["Savage Roar"] = 25,
-    ["Rip"] = 30, ["Rake"] = 40, ["Mangle (Cat)"] = 45, ["Shred"] = 60,
+    ["Rip"] = 30, ["Rake"] = 40, ["Mangle (Cat)"] = 45, ["Shred"] = 60, ["Ferocious Bite"] = 35,
     -- Bear weaving. Enrage is free and is what fixes a rage-starved weave.
     -- Maul is cheaper than Lacerate here because a feral DPS build takes
     -- Ferocity, which is what makes it reachable as the last filler.
@@ -49,6 +82,9 @@ local COST = {
 local SPELLBOOK = {
     "Tiger's Fury", "Berserk", "Savage Roar", "Savage Defense", "Rip", "Rake",
     "Mangle (Cat)", "Mangle (Bear)", "Shred", "Ferocious Bite",
+    -- Passive talents sit in the spellbook and collide like anything else.
+    -- These two are why "Shr" and "Feroci" are not usable prefixes.
+    "Shredding Attacks", "Ferocity",
     "Lacerate", "Maul", "Swipe (Bear)", "Swipe (Cat)", "Enrage",
     "Cat Form", "Dire Bear Form",
     "Moonfire", "Insect Swarm", "Wrath",
@@ -197,10 +233,22 @@ local DSL = MacroDSL
 
 local passed, failed = 0, 0
 
+-- Every test starts from the same world. This restores the WHOLE of `state`,
+-- not just the fields tests happen to set: anything left behind here becomes a
+-- dependency on test order, which is silent and only surfaces when someone
+-- reorders a block or adds one in the middle.
+--
+-- health and rage were the two that actually leaked. Nothing read health until
+-- the burst lists arrived, at which point a target left at 40% by one case was
+-- inherited by every case after it.
 local function reset()
-    state.energy, state.cp = 100, 0
-    state.mana = 10000
-    state.auras.player, state.auras.target = {}, {}
+    state.energy, state.maxEnergy = 100, 100
+    state.mana, state.maxMana = 10000, 10000
+    state.rage, state.maxRage = 0, 100
+    state.cp = 0
+    state.health = { player = 100, target = 100 }
+    state.maxHealth = { player = 100, target = 100 }
+    state.auras = { player = {}, target = {} }
     state.cooldowns = {}
     DSL.FlushParseCache()
     DSL.FlushSpellCache()
@@ -751,6 +799,196 @@ if exact == "Shred" then
 else
     failed = failed + 1
     print("  FAIL exact name: got " .. tostring(exact))
+end
+
+--[[ Feral burst, short fights ------------------------------------------- ]]
+
+-- The lists in examples.md under "Feral burst, short fights". They swap the
+-- finisher priority to Ferocious Bite and gate everything on how much target
+-- is left, for fights that end before Rip would tick out.
+--
+-- Ferocious Bite is the reason these need their own cost entry: it spends 35
+-- and then converts up to 30 MORE energy into damage, in a step separate from
+-- paying the cost. A Clearcasting proc waives the cost but not the conversion,
+-- which is why the proc clause waits for 30 energy rather than firing at 0.
+local BURST_MANGLE =
+    "[energy<40]Tiger;" ..
+    "[cp>0,cp<3,nobuff,hp>50]Savage Roar;" ..
+    "[cp=5,debuff<3s,hp>60]Rip;" ..
+    "[cp>=3,hp<20][cp=5,hp<35][cp=5,buff:Clearcast,energy>=30][cp=5,energy>=65]Ferocious Bite;" ..
+    "[cp<5,nodebuff,hp>25]Rake;" ..
+    "[cp<5]Mangle (Cat)"
+
+local BURST_SHRED =
+    "[energy<40]Tiger;" ..
+    "[cp>0,cp<3,nobuff,hp>50]Savage Roar;" ..
+    "[cp<5,buff:Clearc]Shred;" ..
+    "[cp=5,debuff<3s,hp>60]Rip;" ..
+    "[cp>2,hp<20][cp=5,hp<35][cp=5,buff:Clearc,energy>29][cp=5,energy>64]Ferocio;" ..
+    "[cp<5,nodebuff,hp>25]Rake;" ..
+    "[cp<5,nodebuff]Mangle (Cat);" ..
+    "[cp<5]Shred"
+
+print("\nburst, no Shred (" .. #("/mcast " .. BURST_MANGLE) .. " chars with /mcast)")
+
+-- Rake and Savage Roar up, so the list is past its opening moves.
+local function burst()
+    reset(); debuff("Rake"); buff("Savage Roar")
+end
+
+burst(); state.cp = 5; state.energy = 100
+check("5 cp, full-health target -> Rip", BURST_MANGLE, "Rip")
+
+burst(); state.cp = 5; debuff("Rip", 2); state.energy = 100
+check("Rip about to drop -> refresh it", BURST_MANGLE, "Rip")
+
+burst(); state.cp = 5; debuff("Rip", 12); state.energy = 70; state.health.target = 50
+check("target under 60% -> Bite, not Rip", BURST_MANGLE, "Ferocious Bite")
+
+burst(); state.cp = 5; debuff("Rip", 12); state.energy = 45
+check("5 cp, 45 energy -> pool for the Bite bonus", BURST_MANGLE, nil, "none")
+
+burst(); state.cp = 5; debuff("Rip", 12); state.energy = 45; buff("Clearcasting")
+check("... but a proc pays the cost, so 45 is already full value",
+    BURST_MANGLE, "Ferocious Bite")
+
+burst(); state.cp = 5; debuff("Rip", 12); state.energy = 20; buff("Clearcasting")
+state.cooldowns["Tiger's Fury"] = 20
+check("a proc under 30 energy still waits for the conversion",
+    BURST_MANGLE, nil, "none")
+
+burst(); state.cp = 5; debuff("Rip", 12); state.energy = 40; state.health.target = 30
+check("target under 35% -> Bite now, no pooling", BURST_MANGLE, "Ferocious Bite")
+
+burst(); state.cp = 3; state.energy = 40; state.health.target = 15
+check("3 cp under 20% -> dump the Bite early", BURST_MANGLE, "Ferocious Bite")
+
+burst(); state.cp = 3; state.energy = 100; state.health.target = 30
+check("3 cp at 30% -> still worth building", BURST_MANGLE, "Mangle (Cat)")
+
+burst(); state.cp = 0; state.energy = 100; state.health.target = 20
+state.auras.target["Rake"] = nil
+check("no fresh Rake on a target under 25%", BURST_MANGLE, "Mangle (Cat)")
+
+burst(); state.auras.player = {}; state.cp = 1; state.energy = 100
+state.health.target = 40
+check("Savage Roar is gated off a half-dead target", BURST_MANGLE, "Mangle (Cat)")
+
+burst(); state.auras.player = {}; state.cp = 1; state.energy = 100
+check("... and goes up on a healthy one", BURST_MANGLE, "Savage Roar")
+
+print("\nburst, with Shred (" .. #("/mc " .. BURST_SHRED) .. " chars with /mc)")
+
+burst(); debuff("Mangle"); state.cp = 2; state.energy = 100
+check("everything up -> Shred is the filler", BURST_SHRED, "Shred")
+
+burst(); debuff("Mangle"); state.cp = 2; state.energy = 50
+check("Shred unaffordable -> pool, do not drop to Mangle", BURST_SHRED, nil, "pool")
+
+burst(); debuff("Mangle"); state.cp = 2; state.energy = 10; buff("Clearcasting")
+state.cooldowns["Tiger's Fury"] = 20
+check("a proc goes to Shred, the 60-energy save", BURST_SHRED, "Shred")
+
+burst(); buff("Clearcasting"); state.cp = 2; state.energy = 10
+state.cooldowns["Tiger's Fury"] = 20
+check("... and outranks a missing Mangle", BURST_SHRED, "Shred")
+
+burst(); debuff("Mangle"); state.cp = 5; state.energy = 100
+check("5 cp still goes to Rip first", BURST_SHRED, "Rip")
+
+burst(); state.cp = 2; state.energy = 100
+check("Mangle is upkeep here, not filler", BURST_SHRED, "Mangle (Cat)")
+
+--[[ Prefix safety -------------------------------------------------------- ]]
+
+-- Every shortened name in the burst lists, plus the two that look reasonable
+-- and silently resolve to nothing. See language.md, "Naming spells".
+print("\nprefix safety")
+
+local function resolves(text, want, label)
+    local got = DSL.ResolveVerbose(text)
+    if got == want then
+        passed = passed + 1
+        print(string.format("  ok   %s", label))
+    else
+        failed = failed + 1
+        print(string.format("  FAIL %s\n         want %s  got %s",
+            label, tostring(want), tostring(got)))
+    end
+end
+
+resolves("Shr", nil, "'Shr' is ambiguous: Shred / Shredding Attacks")
+resolves("Shred", "Shred", "'Shred' is an exact name and wins outright")
+resolves("Feroci", nil, "'Feroci' is ambiguous: Ferocious Bite / Ferocity")
+resolves("Ferocio", "Ferocious Bite", "'Ferocio' clears Ferocity")
+resolves("Savage R", "Savage Roar", "'Savage R' clears Savage Defense")
+
+-- Truncating into a parenthetical resolves fine as a SPELL...
+resolves("Mangle (C", "Mangle (Cat)", "'Mangle (C' resolves as a spell")
+
+-- ...but the aura retry strips a trailing parenthetical with %b(), which needs
+-- balanced parens, so the clause stops seeing the plain "Mangle" debuff.
+reset(); debuff("Mangle")
+check("[nodebuff]Mangle (Cat) sees the plain Mangle debuff",
+    "[nodebuff]Mangle (Cat);Shred", "Shred")
+
+-- And the damage is not confined to that clause: SplitTopLevel counts "(" as
+-- depth, so one unclosed paren means no later ";" separates anything and the
+-- rest of the macro is absorbed as spell text. The button goes dead.
+reset(); debuff("Mangle")
+local swallowed = DSL.Parse("[nodebuff]Mangle (C;Shred")
+if #swallowed == 1 and swallowed[1].spell == "Mangle (C;Shred" then
+    passed = passed + 1
+    print("  ok   an unclosed '(' swallows every later clause")
+else
+    failed = failed + 1
+    print("  FAIL unclosed '(': got " .. #swallowed .. " clauses, spell " ..
+        tostring(swallowed[1] and swallowed[1].spell))
+end
+
+reset(); debuff("Mangle")
+check("... leaving a dead button, not a fallback to Shred",
+    "[nodebuff]Mangle (C;Shred", nil, "none")
+
+
+--[[ The harness itself -------------------------------------------------- ]]
+
+-- Tests must be independent and idempotent: each one starts from the same
+-- world regardless of what ran before it. That holds only if reset() puts
+-- every field back, so dirty all of them and check.
+print("\nharness")
+
+state.energy, state.maxEnergy = 7, 7
+state.mana, state.maxMana = 1, 1
+state.rage, state.maxRage = 99, 99
+state.cp = 4
+state.health = { player = 11, target = 22 }
+state.maxHealth = { player = 33, target = 44 }
+state.auras = { player = { Junk = {} }, target = { Junk = {} } }
+state.cooldowns = { Junk = 60 }
+reset()
+
+local clean, why = DeepEqual(PRISTINE, state)
+if clean then
+    passed = passed + 1
+    print("  ok   reset() restores every field of state")
+else
+    failed = failed + 1
+    print("  FAIL reset() leaks state -- " .. tostring(why))
+end
+
+-- Same list, run twice from a reset, must decide the same way. Catches a test
+-- that mutates the world through DSL rather than through `state`.
+reset(); debuff("Rake"); buff("Savage Roar"); state.cp = 5
+local first = DSL.Select(BURST_MANGLE, nil)
+reset(); debuff("Rake"); buff("Savage Roar"); state.cp = 5
+local second = DSL.Select(BURST_MANGLE, nil)
+if first == second and first == "Rip" then
+    passed = passed + 1
+    print("  ok   the same world decides the same way twice")
+else
+    failed = failed + 1
+    print("  FAIL not idempotent: " .. tostring(first) .. " then " .. tostring(second))
 end
 
 print(string.format("\n%d passed, %d failed\n", passed, failed))

@@ -316,6 +316,7 @@ and treat `reserve` on mana as the narrower tool.
 | `UnitPower("player", 3)` stays live **in Dire Bear Form** | reads real energy and keeps climbing at the usual rate while shifted, and rage reads at the same time. `DSL.CanAfford("Shred")` flips false→true as it crosses the cost. This is the single assumption bear weaving rests on — see below |
 | Spellbook walk via `GetSpellName(i, BOOKTYPE_SPELL)` populates | `Icy` resolved to Icy Touch against a live DK spellbook |
 | Prefix ambiguity detection fires | yes |
+| A spell's name is **not** its aura's name | Mangle (Cat) applies a debuff called plain `Mangle`. Found the hard way: `[nodebuff]Mangle (Cat)` fired every press and a `[reserve]` list naming it reserved its cost forever, which stalled the feral list at full energy. Aura lookups now retry on the name with its trailing parenthetical stripped |
 | Condition evaluation and trace output | matches live values |
 | Injected FrameXML is untainted and may cast | `/mcast Icy Touch` casts |
 | `SecureCmdList` dispatch reaches typed chat **and** action-bar macros | yes |

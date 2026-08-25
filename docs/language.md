@@ -122,6 +122,13 @@ Aura names match the auras actually present, not the spellbook: exact first,
 then unique prefix. So `[buff:Clearcast]` finds Clearcasting even though procs
 have no spellbook entry. IDs work too.
 
+**A spell does not always name its own aura.** Mangle (Cat) and Mangle (Bear)
+both apply a debuff called plain `Mangle`. When neither the exact name nor a
+prefix matches, the lookup retries once with the trailing parenthetical
+stripped — so `[nodebuff]Mangle (Cat)` finds it, and either form's Mangle
+satisfies the other's clause. An aura genuinely named with a suffix, like
+Faerie Fire (Feral), still matches exactly and wins first.
+
 ## Casting
 
 | | |
@@ -157,10 +164,15 @@ unverified on 3.3.5a. If it's absent, this degrades to "is casting".
 True when you can cast this clause's spell now **and** still afford to reapply
 everything listed as it expires. This is what separates a filler from pooling.
 
-Each listed spell is paired with the aura of the same name, checked as your buff
-then as your debuff on *unit*. Costs come from the client, so talents and glyphs
-are handled. A live proc pays for this clause's own cast, not for the listed
-abilities — it gets spent here.
+Each listed spell is paired with its aura, checked as your buff then as your
+debuff on *unit*, by the [same naming rules](#auras) as any other condition.
+Costs come from the client, so talents and glyphs are handled. A live proc pays
+for this clause's own cast, not for the listed abilities — it gets spent here.
+
+An ability whose aura isn't up at all is **dropped from the plan**, not billed
+as due now. Anything in the list that is down and castable was matched by a
+clause above the filler; what's left is gated on something `reserve` can't see
+— Rip needs five combo points — and budgeting for it deadlocks the list.
 
 The pool is whichever one **this clause's spell** spends: energy for `Shred`,
 mana for `Wrath`. Abilities spending anything else are ignored. Only energy

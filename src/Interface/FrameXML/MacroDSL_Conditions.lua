@@ -308,10 +308,11 @@ end
     the plan (DSL.POWER_REGEN); for every other pool the walk below credits
     nothing and the check becomes a plain budget sum.
 
-    Each listed spell is paired with the aura of the same name — checked as a
-    player buff first, then as a debuff on the unit. That naming assumption
-    holds for the WotLK feral abilities and for most DoTs; where it does not,
-    the ability simply reads as "due now", which errs toward pooling.
+    Each listed spell is paired with its aura — checked as a player buff
+    first, then as a debuff on the unit, by the same name, falling back to the
+    name without its form suffix (Mangle (Cat) applies "Mangle"). An ability
+    whose aura is nowhere to be found is dropped from the plan rather than
+    charged as due now: see the note at the FindAura call below.
 
     Simulation walks the expiries in ascending order, accruing regen and
     paying each cost as it comes due, capped at the pool's maximum.
@@ -347,8 +348,19 @@ C.reserve = function(ctx, cond)
             if not remain then
                 _, remain = DSL.FindAura(ctx.unit or "target", name, false, true)
             end
-            if not remain or remain == math.huge then remain = 0 end
-            plan[#plan + 1] = { at = math.max(remain, 0), cost = DSL.SpellCost(name) or 0 }
+            -- An ability whose aura is absent is dropped, not charged as due
+            -- now. Anything listed here that is down *and* castable was
+            -- already matched by a clause above this one; what can still be
+            -- missing is gated on something reserve cannot see, and budgeting
+            -- for that deadlocks. With Rip down, Shred + Rip + Mangle exceeds
+            -- a 100 energy cap at every energy level: the filler never fires,
+            -- no combo points accrue, Rip never comes back up, and the button
+            -- does nothing but refresh Rake forever.
+            --
+            -- An aura with no duration is not due either.
+            if remain and remain ~= math.huge then
+                plan[#plan + 1] = { at = math.max(remain, 0), cost = DSL.SpellCost(name) or 0 }
+            end
         end
     end
     table.sort(plan, function(a, b) return a.at < b.at end)

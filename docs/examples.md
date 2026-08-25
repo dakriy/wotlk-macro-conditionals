@@ -109,7 +109,7 @@ can be configured out of it.
 **Cat page**, 252 characters:
 
 ```
-/mc [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[buff:Clearcasting]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff:Mangle]Mangle (Cat);[reserve:Savage Roar/Rip/Rake/48566]Shred;[energy<40,debuff:Rip>4s,nobuff:Berserk]Dire Bear Form
+/mc [energy<40]Tiger;[cd:Tiger>15]Berserk;[cp>0,nobuff]Savage Roar;[buff:Clearcasting]Shred;[cp=5,nodebuff]Rip;[nodebuff]Rake;[nodebuff]Mangle (Cat);[reserve:Savage Roar/Rip/Rake/Mangle (Cat)]Shred;[energy<40,debuff:Rip>4s,nobuff:Berserk]Dire Bear Form
 ```
 
 **Bear page**, 133 characters:
@@ -132,13 +132,12 @@ Two things to know before you edit these:
   list. At 10 rage Mangle (Bear) matches, fails its cost check and halts before
   the exit, stranding you in bear on a dead button. `[nopool]` makes it fall
   through; the bare `Cat Form` guarantees a way out.
-- **`[nodebuff:Mangle]Mangle (Cat)`** uses a different name in the condition than
-  in the spell, deliberately. The condition is an aura prefix matching either
-  form's Mangle, so the bear Mangle your weave already applies satisfies it. Drop
-  the clause entirely if your raid has an Arms warrior — Trauma is the same
-  debuff.
-
-`48566` is the one spell ID left in this file. Spelled out, the macro hits 259.
+- **The Mangle clause is satisfied from either form.** The debuff both Mangles
+  apply is called plain `Mangle`, and aura lookups
+  [fall back to the base name](language.md#auras), so the bear Mangle your weave
+  already applies keeps the cat clause quiet. Drop the clause entirely if your
+  raid has an Arms warrior — Trauma is the same debuff, though you'll want
+  `[noanydebuff]` to see theirs, since `nodebuff` means *yours*.
 
 ### AoE
 

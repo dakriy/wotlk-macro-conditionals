@@ -150,15 +150,9 @@ end
       6 duration  7 expirationTime  8 unitCaster  9 isStealable ...
 --------------------------------------------------------------------------]]
 
--- Returns stacks, remainingSeconds  (or nil if the aura is absent).
--- remainingSeconds is math.huge for auras with no duration.
---
--- Matching is exact first, then unique prefix — so [buff:Clearcast] finds
--- Clearcasting without the full name. An ambiguous prefix matches nothing
--- rather than guessing, the same rule the spell resolver uses.
-function DSL.FindAura(unit, name, helpful, mineOnly)
-    if not unit or not UnitExists(unit) or not name then return nil end
-    local filter = helpful and "HELPFUL" or "HARMFUL"
+-- Scans one unit's auras of one polarity for `name`, exact first then unique
+-- prefix. Returns stacks, remainingSeconds — or nil.
+local function ScanAura(unit, name, filter, mineOnly)
     local key = name:lower()
     local pName, pStacks, pRemain, pCount = nil, nil, nil, 0
 
@@ -182,6 +176,36 @@ function DSL.FindAura(unit, name, helpful, mineOnly)
     if pCount == 1 then return pStacks, pRemain end
     if pCount > 1 then
         DSL.Debug("aura prefix '" .. name .. "' is ambiguous on " .. unit)
+    end
+    return nil
+end
+
+-- Returns stacks, remainingSeconds  (or nil if the aura is absent).
+-- remainingSeconds is math.huge for auras with no duration.
+--
+-- Matching is exact first, then unique prefix — so [buff:Clearcast] finds
+-- Clearcasting without the full name. An ambiguous prefix matches nothing
+-- rather than guessing, the same rule the spell resolver uses.
+--
+-- A spell whose name carries a form suffix does not name its own aura: both
+-- Mangle (Cat) and Mangle (Bear) apply a debuff called plain "Mangle". So a
+-- full miss retries once on the name with its trailing parenthetical
+-- stripped. Exact and prefix matches are still tried first, which leaves
+-- Faerie Fire (Feral) — an aura that really is named that way — alone.
+--
+-- Without the retry, [nodebuff]Mangle (Cat) read as "always down" and fired
+-- every press, and a [reserve] list naming Mangle (Cat) reserved its cost
+-- forever. Both were silent.
+function DSL.FindAura(unit, name, helpful, mineOnly)
+    if not unit or not UnitExists(unit) or not name then return nil end
+    local filter = helpful and "HELPFUL" or "HARMFUL"
+
+    local stacks, remain = ScanAura(unit, name, filter, mineOnly)
+    if stacks then return stacks, remain end
+
+    local base = name:match("^(.-)%s*%b()$")
+    if base and base ~= "" and base ~= name then
+        return ScanAura(unit, base, filter, mineOnly)
     end
     return nil
 end

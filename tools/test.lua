@@ -211,6 +211,11 @@ local function buff(name, remaining, stacks)
         remaining = remaining or 30, stacks = stacks or 1, duration = 30 }
 end
 
+-- The name here is the AURA's name, which is not always the spell's. Both
+-- Mangle (Cat) and Mangle (Bear) apply a debuff called plain "Mangle", so
+-- that is what these tests stub. Getting this wrong is not cosmetic: the
+-- harness stubbed "Mangle (Cat)" for a long time, and every macro in the docs
+-- shipped with a Mangle clause that behaved differently in game than here.
 local function debuff(name, remaining)
     state.auras.target[name] = { helpful = false, mine = true,
         remaining = remaining or 20, stacks = 1, duration = 20 }
@@ -251,13 +256,13 @@ print("\nferal priority list (" .. #("/cast " .. FERAL) .. " chars with /cast)")
 
 reset()
 state.energy = 20
-buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle (Cat)")
+buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle")
 check("low energy, TF ready -> Tiger's Fury", FERAL, "Tiger's Fury")
 
 reset()
 state.energy = 80
 state.cooldowns["Tiger's Fury"] = 20
-buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle (Cat)")
+buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle")
 check("TF on long cooldown -> Berserk", FERAL, "Berserk")
 
 reset()
@@ -282,7 +287,7 @@ state.energy = 10
 state.cp = 2
 state.cooldowns["Tiger's Fury"] = 5
 state.cooldowns["Berserk"] = 60
-buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle (Cat)")
+buff("Savage Roar"); debuff("Rip"); debuff("Rake"); debuff("Mangle")
 buff("Clearcasting")
 check("Clearcasting makes an unaffordable Shred castable", FERAL, "Shred")
 
@@ -295,7 +300,7 @@ state.energy = 10
 state.cp = 2
 state.cooldowns["Tiger's Fury"] = 5
 state.cooldowns["Berserk"] = 60
-buff("Savage Roar"); debuff("Rip"); debuff("Mangle (Cat)")
+buff("Savage Roar"); debuff("Rip"); debuff("Mangle")
 check("no proc, same energy -> still pools", FERAL, nil, "pool")
 
 -- The proc covers that Rake too, which is the same fix seen from the other
@@ -305,7 +310,7 @@ state.energy = 10
 state.cp = 2
 state.cooldowns["Tiger's Fury"] = 5
 state.cooldowns["Berserk"] = 60
-buff("Savage Roar"); debuff("Rip"); debuff("Mangle (Cat)")
+buff("Savage Roar"); debuff("Rip"); debuff("Mangle")
 buff("Clearcasting")
 check("Clearcasting pays for a matching Rake", "[nodebuff]Rake", "Rake")
 
@@ -366,7 +371,7 @@ state.energy = 100
 state.cp = 2
 state.cooldowns["Tiger's Fury"] = 5
 state.cooldowns["Berserk"] = 60
-buff("Savage Roar", 20); debuff("Rip", 15); debuff("Rake", 8); debuff("Mangle (Cat)", 10)
+buff("Savage Roar", 20); debuff("Rip", 15); debuff("Rake", 8); debuff("Mangle", 10)
 check("everything up, energy to spare -> Shred", FERAL, "Shred")
 
 reset()
@@ -374,7 +379,7 @@ state.energy = 70
 state.cp = 2
 state.cooldowns["Tiger's Fury"] = 5
 state.cooldowns["Berserk"] = 60
-buff("Savage Roar", 4); debuff("Rip", 3); debuff("Rake", 1); debuff("Mangle (Cat)", 2)
+buff("Savage Roar", 4); debuff("Rip", 3); debuff("Rake", 1); debuff("Mangle", 2)
 check("everything expiring at once -> hold energy", FERAL, nil, "none")
 
 reset()
@@ -384,6 +389,109 @@ state.cooldowns["Tiger's Fury"] = 5
 state.cooldowns["Berserk"] = 60
 buff("Savage Roar"); debuff("Rip")
 check("Rake due but unaffordable -> pool, not Shred", FERAL, nil, "pool")
+
+--[[ Aura names are not spell names -------------------------------------- ]]
+
+-- Mangle (Cat) and Mangle (Bear) both apply a debuff called plain "Mangle".
+-- Every aura lookup therefore retries on the name with its trailing
+-- parenthetical stripped, or [nodebuff]Mangle (Cat) reads as "always down"
+-- and fires on every press while its bleed is sitting on the target.
+print("\naura names vs spell names")
+
+reset()
+state.energy = 100
+debuff("Mangle", 20)
+check("[nodebuff]Mangle (Cat) sees the plain Mangle debuff",
+    "[nodebuff]Mangle (Cat);Shred", "Shred")
+
+reset()
+state.energy = 100
+debuff("Mangle", 20)
+check("[debuff:Mangle (Cat)] reads its duration too",
+    "[debuff:Mangle (Cat)>5s]Shred;Rake", "Shred")
+
+reset()
+state.energy = 100
+debuff("Mangle", 2)
+check("... and reads it correctly when it is nearly gone",
+    "[debuff:Mangle (Cat)>5s]Shred;Rake", "Rake")
+
+-- The bear form's Mangle satisfies the cat clause, which is the whole point
+-- of the retry: a weave keeps the debuff up from either form.
+reset()
+state.energy = 100
+debuff("Mangle", 20)
+check("[nodebuff]Mangle (Bear) sees it as well",
+    "[nodebuff]Mangle (Bear);Shred", "Shred")
+
+-- The retry is a fallback, not a rewrite: an aura that really is named with a
+-- suffix still matches exactly, and is not confused with a different aura
+-- sharing its base name.
+reset()
+debuff("Faerie Fire (Feral)", 40)
+debuff("Faerie Fire", 12)
+local stacks, remain = DSL.FindAura("target", "Faerie Fire (Feral)", false, true)
+if remain == 40 then
+    passed = passed + 1
+    print("  ok   an exactly-named suffixed aura wins over its base name")
+else
+    failed = failed + 1
+    print("  FAIL suffixed aura: got remain " .. tostring(remain) .. ", want 40")
+end
+
+reset()
+if DSL.FindAura("target", "Mangle (Cat)", false, true) == nil then
+    passed = passed + 1
+    print("  ok   absent either way is still absent")
+else
+    failed = failed + 1
+    print("  FAIL Mangle (Cat) found an aura that is not there")
+end
+
+--[[ [reserve] regressions ------------------------------------------------ ]]
+
+-- Both halves of the bug that made the feral list dead-end at full energy.
+print("\nreserve regressions")
+
+-- 1. A listed ability whose aura cannot be found is dropped from the plan,
+--    not charged as due now. Charged, one unfindable name silently held the
+--    filler back at every energy level.
+reset()
+state.energy = 70   -- Shred 60, and Rip's 30 would not fit on top of it
+check("an absent aura is not a bill", "[reserve:Rip]Shred", "Shred")
+
+-- 2. ... but a present one still is, so this did not just switch reserving
+--    off. Mangle is the name that used to go unfound.
+reset()
+state.energy = 100  -- 100 - 60 = 40, one energy short of Mangle's 45
+debuff("Mangle", 0)
+check("a Mangle due right now is still reserved for",
+    "[reserve:Mangle (Cat)]Shred", nil, "none")
+
+reset()
+state.energy = 100  -- five seconds of regen covers it
+debuff("Mangle", 5)
+check("... and is affordable once there is time to regenerate",
+    "[reserve:Mangle (Cat)]Shred", "Shred")
+
+reset()
+state.energy = 100
+debuff("Mangle", 0)
+check("naming it by spell ID behaves identically",
+    "[reserve:48566]Shred", nil, "none")
+
+-- 3. The deadlock the two bugs made together, on the shipped list: with Rip
+--    down and unreachable (Rip needs 5 combo points), Shred + Rip + Mangle
+--    could not fit under the energy cap at ANY energy, so the filler never
+--    fired, no combo points accrued, Rip never came back up, and the button
+--    did nothing but refresh Rake as it wore off.
+reset()
+state.energy = 100
+state.cp = 2
+state.cooldowns["Tiger's Fury"] = 5
+state.cooldowns["Berserk"] = 60
+buff("Savage Roar", 20); debuff("Rake", 8); debuff("Mangle", 20)
+check("Rip down at full energy -> Shred, not a dead button", FERAL, "Shred")
 
 --[[ Core semantics ------------------------------------------------------ ]]
 
@@ -454,16 +562,22 @@ print("\nreserve, non-energy pools")
 
 local MOONKIN = "[reserve:Moonfire/Insect Swarm]Wrath"
 
+-- Both DoTs are up in these three: a listed ability whose aura is absent is
+-- dropped from the plan, not charged (see "an absent aura is not a bill" in
+-- the reserve regressions below).
 reset()
 state.mana = 10000
+debuff("Moonfire", 6); debuff("Insect Swarm", 8)
 check("mana filler with mana to spare", MOONKIN, "Wrath")
 
 reset()
 state.mana = 1300   -- 300 + 500 + 400, exactly
+debuff("Moonfire", 6); debuff("Insect Swarm", 8)
 check("mana filler with the budget exactly covered", MOONKIN, "Wrath")
 
 reset()
 state.mana = 1000   -- short by 200 once both DoTs are paid for
+debuff("Moonfire", 6); debuff("Insect Swarm", 8)
 check("mana filler short of the budget holds", MOONKIN, nil, "none")
 
 reset()
@@ -481,6 +595,55 @@ reset()
 state.energy = 30   -- and the energy side of a mixed list still counts
 check("the energy half of a mixed list is still paid for",
     "[reserve:Moonfire/Rake]Shred", nil, "none")
+
+--[[ The cat page of a weaving rotation ---------------------------------- ]]
+
+-- The single-target list with the weave entry appended, exactly as
+-- docs/examples.md ships it. The entry sits below the filler: shifting is
+-- what replaces pooling, so it only fires when there is no cat cast worth
+-- making.
+local WEAVE_CAT = FERAL ..
+    ";[energy<40,debuff:Rip>4s,nobuff:Berserk]Dire Bear Form"
+
+print("\ncat weave page (" .. #("/mc " .. WEAVE_CAT) .. " chars with /mc)")
+
+local function weaving()
+    state.cp = 2
+    state.cooldowns["Tiger's Fury"] = 5
+    state.cooldowns["Berserk"] = 60
+    buff("Savage Roar", 20); debuff("Rip", 20)
+    debuff("Rake", 8); debuff("Mangle", 20)
+end
+
+reset()
+state.energy = 35
+weaving()
+check("nothing left to cast in cat -> shift to bear", WEAVE_CAT, "Dire Bear Form")
+
+reset()
+state.energy = 100
+weaving()
+check("energy to spare -> stay in cat and Shred", WEAVE_CAT, "Shred")
+
+-- Do not leave cat with a Rip about to fall off: it cannot be reapplied from
+-- bear, and re-Ripping costs a fresh five combo points.
+reset()
+state.energy = 35
+weaving(); debuff("Rip", 2)
+check("Rip about to drop -> hold, do not shift", WEAVE_CAT, nil, "none")
+
+reset()
+state.energy = 35
+weaving(); buff("Berserk", 10)
+check("Berserk running -> hold, do not shift", WEAVE_CAT, nil, "none")
+
+-- The regression that started all this, on the shipped macro: at full energy
+-- with Rip down, this list did nothing at all until Rake wore off.
+reset()
+state.energy = 100
+weaving()
+state.auras.target["Rip"] = nil
+check("Rip down at full energy -> Shred, not a dead button", WEAVE_CAT, "Shred")
 
 --[[ The bear page of a weaving rotation --------------------------------- ]]
 
@@ -567,7 +730,9 @@ for _, prefix in ipairs({ "Mangle", "Savage" }) do
     end
 end
 
--- The IDs the feral examples lean on, so a typo in a doc macro is caught here.
+-- The IDs a cramped feral macro reaches for when it runs out of characters.
+-- The doc macros spell both of these out now, but [reserve] and the aura
+-- conditions still have to accept an ID and land on the same spell.
 for id, want in pairs({ [52610] = "Savage Roar", [48566] = "Mangle (Cat)" }) do
     local got = DSL.Resolve(tostring(id))
     if got == want then

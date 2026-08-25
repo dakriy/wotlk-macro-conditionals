@@ -3,6 +3,7 @@
 Condition reference is in [language.md](language.md). This file is macros.
 
 - [Feral cat, single target](#feral-cat-single-target)
+- [Feral burst, short fights](#feral-burst-short-fights)
 - [Feral AoE](#feral-aoe)
 - [Bear weaving](#bear-weaving)
 - [Simpler patterns](#simpler-patterns)
@@ -49,6 +50,113 @@ server-side when you're in front. Keep a second button that swaps the filler:
 ```
 
 Or fold both into one with `[mod:alt]`, which is a stock condition.
+
+---
+
+## Feral burst, short fights
+
+The single-target list above assumes the fight lasts long enough for Rip to tick
+out. On trash, in PvP, and on anything that dies inside half a minute it doesn't:
+you spend globals building to five combo points for a bleed the target never
+survives. These two swap the finisher priority to Ferocious Bite and gate every
+ability on how much target is actually left.
+
+Two versions, same shape. Take the Mangle one unless you can rely on standing
+behind the target.
+
+### Without Shred
+
+219 characters. Nothing here needs you positioned.
+
+```
+/mcast [energy<40]Tiger;[cp>0,cp<3,nobuff,hp>50]Savage Roar;[cp=5,debuff<3s,hp>60]Rip;[cp>=3,hp<20][cp=5,hp<35][cp=5,buff:Clearcast,energy>=30][cp=5,energy>=65]Ferocious Bite;[cp<5,nodebuff,hp>25]Rake;[cp<5]Mangle (Cat)
+```
+
+| Priority | Clause | Why |
+|---|---|---|
+| Energy < 40, Tiger's Fury ready | `[energy<40]Tiger` | Free 60 energy and +80 AP; the only cooldown in the list |
+| 1–2 cp, Savage Roar down, target above 50% | `[cp>0,cp<3,nobuff,hp>50]Savage Roar` | +30% physical. `cp<3` stops it eating a finisher's points; `hp>50` keeps it off things that won't live to benefit |
+| 5 cp, target above 60%, Rip down or expiring | `[cp=5,debuff<3s,hp>60]Rip` | "Is there enough target left for a 16s bleed?" |
+| Under 20%, 3+ cp | `[cp>=3,hp<20]` | Dump the Bite rather than build toward a finisher the mob won't see |
+| Under 35%, 5 cp | `[cp=5,hp<35]` | Fire at base cost — no pooling on something dying |
+| 5 cp, Clearcasting, 30+ energy | `[cp=5,buff:Clearcast,energy>=30]` | A proc waives the 35 base cost but the extra-energy conversion still runs, so full value costs 30, not 65 |
+| 5 cp, 65+ energy | `[cp=5,energy>=65]` | 35 cost plus 30 converted into extra damage |
+| Rake missing, target above 25% | `[cp<5,nodebuff,hp>25]Rake` | A 9s bleed isn't worth applying to something already dying |
+| Filler | `[cp<5]Mangle (Cat)` | Both the combo builder and the +30% bleed debuff. Bare, so it pools to 45 |
+| Otherwise pool | *nothing to write* | Every builder is gated `cp<5`, so at 5 cp with nothing affordable the list holds energy |
+
+### With Shred
+
+248 characters, and the usual caveat — [Shred needs you behind the
+target](#shred-needs-you-behind-the-target).
+
+```
+/mc [energy<40]Tiger;[cp>0,cp<3,nobuff,hp>50]Savage Roar;[cp<5,buff:Clearc]Shred;[cp=5,debuff<3s,hp>60]Rip;[cp>2,hp<20][cp=5,hp<35][cp=5,buff:Clearc,energy>29][cp=5,energy>64]Ferocio;[cp<5,nodebuff,hp>25]Rake;[cp<5,nodebuff]Mangle (Cat);[cp<5]Shred
+```
+
+Same list with two changes. Shred takes over as filler, so **Mangle drops to
+debuff upkeep** — `[cp<5,nodebuff]` instead of a bare clause, since its job is
+now the +30% to Rake and Rip rather than combo generation. And a Clearcasting
+proc gets its own clause above Rip: Shred is 60 energy, the biggest save in the
+kit, and `cp<5` stops the proc buying a combo point you can't hold.
+
+| Priority | Clause | Why |
+|---|---|---|
+| Energy < 40, Tiger's Fury ready | `[energy<40]Tiger` | |
+| 1–2 cp, Savage Roar down, target above 50% | `[cp>0,cp<3,nobuff,hp>50]Savage Roar` | |
+| Clearcasting, below 5 cp | `[cp<5,buff:Clearc]Shred` | Spend the proc on the most expensive ability you own |
+| 5 cp, target above 60%, Rip down or expiring | `[cp=5,debuff<3s,hp>60]Rip` | |
+| Under 20%, 3+ cp | `[cp>2,hp<20]` | |
+| Under 35%, 5 cp | `[cp=5,hp<35]` | |
+| 5 cp, Clearcasting, 30+ energy | `[cp=5,buff:Clearc,energy>29]` | |
+| 5 cp, 65+ energy | `[cp=5,energy>64]` | |
+| Rake missing, target above 25% | `[cp<5,nodebuff,hp>25]Rake` | |
+| Mangle debuff missing | `[cp<5,nodebuff]Mangle (Cat)` | Upkeep only, not a filler |
+| Filler | `[cp<5]Shred` | Bare, so it pools to 60 |
+
+### Why the thresholds are what they are
+
+**`hp` is a percentage**, so every health gate here reads very differently on a
+boss than on trash. That is the point — these lists are for targets where 35%
+means "about to die". On a raid boss, use the [single-target
+list](#feral-cat-single-target) instead.
+
+**Ferocious Bite converts up to 30 extra energy into damage**, which is why the
+normal case waits for 65 rather than firing at its 35 cost. The Clearcasting
+clause exists because that conversion is a separate step from paying the cost: a
+free Bite still drains the 30 and still gets the damage, so a proc drops the
+full-value threshold from 65 to 30. Verified against AzerothCore's
+`SpellEffects.cpp`, where the drain runs in the effect handler while `TakePower`
+returns early on a zero cost.
+
+**No Faerie Fire.** It costs a global and returns about 1.8% physical damage
+against boss armor, so it needs roughly 57 globals — call it a minute of fight —
+before it repays the global it cost. Against lower-armor trash the gain shrinks
+faster than the cost does: ~86 globals at 6000 armor. On the fights these lists
+are for it is a loss, and in a group someone else's Faerie Fire covers you
+anyway.
+
+**No Berserk.** A three-minute cooldown lands on whichever pull happens to come
+up rather than the one that needs it. Keep it on its own key.
+
+### The short names, and two that bite
+
+`Ferocio` and `Clearc` in the Shred version are golf, forced by the character
+ceiling; the Mangle version has room to spell them out. Both resolve identically.
+
+Two shorter prefixes look reasonable and resolve to **nothing**, silently:
+
+| Prefix | Resolves to | Collides with |
+|---|---|---|
+| `Shr` | nothing | Shredding Attacks, the passive that cuts Shred's cost |
+| `Feroci` | nothing | Ferocity, the tier-1 feral passive |
+| `Ferocio` | Ferocious Bite | diverges from Ferocity at the 7th character |
+| `Savage R` | Savage Roar | excludes Savage Defense |
+
+`Mangle (Cat)` cannot be shortened at all here. It carries a bare `nodebuff`
+test, and the [base-name fallback](language.md#auras) that lets it see the plain
+`Mangle` debuff needs balanced parentheses — `Mangle (C` resolves fine as a
+spell but kills the aura lookup. Check anything you shorten with `/mdsl check`.
 
 ---
 
